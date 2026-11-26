@@ -10,33 +10,32 @@
 	"observability": {
 		"enabled": true
 	},
-	"upload_source_maps": true
+	"upload_source_maps": true,
 	/**
-	 * Smart Placement
-	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
+	 * Sessions, breaks and display names.
+	 * Create it with `bunx wrangler d1 create nippo-max` and paste the id it prints below.
 	 */
-	// "placement": {  "mode": "smart" }
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "nippo-max",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
 	/**
-	 * Bindings
-	 * Bindings allow your Worker to interact with resources on the Cloudflare Developer Platform, including
-	 * databases, object storage, AI inference, real-time communication and more.
-	 * https://developers.cloudflare.com/workers/runtime-apis/bindings/
+	 * Non-secret configuration. Both are Discord ids (right-click > Copy ID with Developer Mode on).
+	 * DISCORD_GUILD_ID: the one server this bot serves. Interactions from anywhere else are refused.
+	 * CARD_CHANNEL_ID: the channel every session card is posted to.
 	 */
+	"vars": {
+		"DISCORD_GUILD_ID": "",
+		"CARD_CHANNEL_ID": ""
+	},
 	/**
-	 * Environment Variables
-	 * https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables
-	 * Note: Use secrets to store sensitive data.
-	 * https://developers.cloudflare.com/workers/configuration/secrets/
+	 * Set with `bunx wrangler secret put <NAME>`. For local dev put them in `.env` (see `.env.example`).
 	 */
-	// "vars": {  "MY_VARIABLE": "production_value" }
-	/**
-	 * Static Assets
-	 * https://developers.cloudflare.com/workers/static-assets/binding/
-	 */
-	// "assets": {  "directory": "./public/",  "binding": "ASSETS" }
-	/**
-	 * Service Bindings (communicate between multiple Workers)
-	 * https://developers.cloudflare.com/workers/wrangler/configuration/#service-bindings
-	 */
-	// "services": [  {   "binding": "MY_SERVICE",   "service": "my-service"  } ]
+	"secrets": {
+		"required": ["DISCORD_PUBLIC_KEY", "DISCORD_BOT_TOKEN"]
+	}
 }
