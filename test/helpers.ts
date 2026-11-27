@@ -1,14 +1,14 @@
-import { env } from 'cloudflare:workers';
+import { env } from "cloudflare:workers";
 import {
 	ApplicationCommandOptionType,
 	ApplicationCommandType,
 	InteractionType,
 	type APIEmbed,
 	type APIInteraction,
-} from 'discord-api-types/v10';
-import type { Deps } from '../src/deps';
-import type { DiscordApi, MessageBody } from '../src/discord/api';
-import { handleInteraction } from '../src/router';
+} from "discord-api-types/v10";
+import type { Deps } from "../src/deps";
+import type { DiscordApi, MessageBody } from "../src/discord/api";
+import { handleInteraction } from "../src/router";
 
 /** Unix seconds of a JST wall-clock time, e.g. jst('2026-11-25T09:00'). */
 export const jst = (iso: string): number => Date.parse(`${iso}:00+09:00`) / 1000;
@@ -17,10 +17,10 @@ export const jst = (iso: string): number => Date.parse(`${iso}:00+09:00`) / 1000
  * A fresh Discord-like user id. Storage is only isolated per test file, so every test works on
  * its own users instead of resetting the database (which would also drop the schema).
  */
-export const uid = (): string => String(BigInt.asUintN(62, BigInt(`0x${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`)));
+export const uid = (): string => String(BigInt.asUintN(62, BigInt(`0x${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`)));
 
 export interface FakeCall {
-	op: 'create' | 'edit' | 'original';
+	op: "create" | "edit" | "original";
 	channelId?: string;
 	messageId?: string;
 	body: MessageBody;
@@ -39,7 +39,7 @@ export interface FakeDiscord extends DiscordApi {
 		edit?: (channelId: string, messageId: string, body: MessageBody) => Promise<void> | void;
 		original?: (body: MessageBody) => Promise<void> | void;
 	};
-	callsOf(op: FakeCall['op']): FakeCall[];
+	callsOf(op: FakeCall["op"]): FakeCall[];
 }
 
 /** Stands in for Discord: records calls and remembers the latest content of each message. */
@@ -55,18 +55,18 @@ export function fakeDiscord(): FakeDiscord {
 		async createMessage(channelId, body) {
 			await fake.before.create?.(channelId, body);
 			const id = `message-${nextMessage++}`;
-			fake.calls.push({ op: 'create', channelId, messageId: id, body });
+			fake.calls.push({ op: "create", channelId, messageId: id, body });
 			fake.messages.set(id, body);
 			return { id, channel_id: channelId };
 		},
 		async editMessage(channelId, messageId, body) {
 			await fake.before.edit?.(channelId, messageId, body);
-			fake.calls.push({ op: 'edit', channelId, messageId, body });
+			fake.calls.push({ op: "edit", channelId, messageId, body });
 			fake.messages.set(messageId, body);
 		},
 		async editOriginal(_applicationId, _token, body) {
 			await fake.before.original?.(body);
-			fake.calls.push({ op: 'original', body });
+			fake.calls.push({ op: "original", body });
 			fake.originals.push(body);
 		},
 	};
@@ -80,15 +80,15 @@ export interface TestDeps extends Deps {
 }
 
 /** Real local D1, fake Discord, and a clock that only moves when the test says so. */
-export function makeDeps(start: number | string = '2026-11-25T09:00'): TestDeps {
-	let now = typeof start === 'string' ? jst(start) : start;
+export function makeDeps(start: number | string = "2026-11-25T09:00"): TestDeps {
+	let now = typeof start === "string" ? jst(start) : start;
 	return {
 		db: env.DB,
 		discord: fakeDiscord(),
 		now: () => now,
 		config: { guildId: env.DISCORD_GUILD_ID, cardChannelId: env.CARD_CHANNEL_ID },
 		setNow(at) {
-			now = typeof at === 'string' ? jst(at) : at;
+			now = typeof at === "string" ? jst(at) : at;
 		},
 	};
 }
@@ -141,21 +141,21 @@ export function slash(
 	});
 	const resolved = { users: {} as Record<string, unknown>, members: {} as Record<string, unknown> };
 	const apiOptions = Object.entries(options).map(([optionName, value]) => {
-		if (typeof value === 'string') return { name: optionName, type: ApplicationCommandOptionType.String, value };
-		if (typeof value === 'number') return { name: optionName, type: ApplicationCommandOptionType.Integer, value };
+		if (typeof value === "string") return { name: optionName, type: ApplicationCommandOptionType.String, value };
+		if (typeof value === "number") return { name: optionName, type: ApplicationCommandOptionType.Integer, value };
 		resolved.users[value.id] = apiUser(value);
 		resolved.members[value.id] = { nick: value.nick ?? null };
 		return { name: optionName, type: ApplicationCommandOptionType.User, value: value.id };
 	});
 	return {
 		id: `interaction-${uid()}`,
-		application_id: 'app-1',
-		token: 'interaction-token',
+		application_id: "app-1",
+		token: "interaction-token",
 		type: InteractionType.ApplicationCommand,
 		guild_id: guildId,
-		channel_id: 'some-channel',
+		channel_id: "some-channel",
 		member: { user: apiUser(who), nick: who.nick ?? null },
-		data: { id: 'command-1', type: ApplicationCommandType.ChatInput, name, options: apiOptions, resolved },
+		data: { id: "command-1", type: ApplicationCommandType.ChatInput, name, options: apiOptions, resolved },
 	} as unknown as APIInteraction;
 }
 
@@ -192,4 +192,4 @@ export async function send(deps: TestDeps, interaction: APIInteraction): Promise
 }
 
 /** The card as it currently looks in the fake Discord. */
-export const cardOf = (deps: TestDeps, messageId = 'message-1'): APIEmbed | undefined => deps.discord.messages.get(messageId)?.embeds?.[0];
+export const cardOf = (deps: TestDeps, messageId = "message-1"): APIEmbed | undefined => deps.discord.messages.get(messageId)?.embeds?.[0];

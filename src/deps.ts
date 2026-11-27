@@ -1,4 +1,4 @@
-import type { DiscordApi } from './discord/api';
+import type { DiscordApi } from "./discord/api";
 
 export interface Config {
 	/** The one server this bot serves. */

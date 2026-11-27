@@ -14,15 +14,15 @@ Each work session has one message in a fixed channel. The message is posted when
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| `/log` | Starts a session, or ends the one you are in (and its break, if you are on one). |
-| `/break` | Starts a break in your live session, or ends the break you are on. |
-| `/summary [date] [target]` | Hours worked and number of sessions, per person. |
-| `/list [date] [target]` | Sessions with their ids. |
-| `/insert <start> <end> [target]` | Adds a finished session by hand. |
-| `/update <id> [start] [end]` | Changes a session's start or end. Giving an end to a live session finishes it. |
-| `/delete <id>` | Deletes a session. Its message stays, marked as deleted. |
+| Command                          | What it does                                                                     |
+| -------------------------------- | -------------------------------------------------------------------------------- |
+| `/log`                           | Starts a session, or ends the one you are in (and its break, if you are on one). |
+| `/break`                         | Starts a break in your live session, or ends the break you are on.               |
+| `/summary [date] [target]`       | Hours worked and number of sessions, per person.                                 |
+| `/list [date] [target]`          | Sessions with their ids.                                                         |
+| `/insert <start> <end> [target]` | Adds a finished session by hand.                                                 |
+| `/update <id> [start] [end]`     | Changes a session's start or end. Giving an end to a live session finishes it.   |
+| `/delete <id>`                   | Deletes a session. Its message stays, marked as deleted.                         |
 
 - **`date`** is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Default: the current month. A session counts towards the day and month it started in.
 - **`target`** on `/summary` and `/list` is one or more @mentions typed into the option, for example `target:@John @Taro`. Default: you. On `/insert` it is a single user picked from Discord's list.

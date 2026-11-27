@@ -1,10 +1,10 @@
-import type { APIEmbed } from 'discord-api-types/v10';
-import type { SyncOutcome } from '../card';
-import type { Deps } from '../deps';
-import { parseMentions, stringOption, type CommandInteraction, type Person } from '../discord/interaction';
-import { UserError } from '../errors';
-import { text } from '../text';
-import { DAY, fmtDateTime } from '../time';
+import type { APIEmbed } from "discord-api-types/v10";
+import type { SyncOutcome } from "../card";
+import type { Deps } from "../deps";
+import { parseMentions, stringOption, type CommandInteraction, type Person } from "../discord/interaction";
+import { UserError } from "../errors";
+import { text } from "../text";
+import { DAY, fmtDateTime } from "../time";
 
 export interface CommandContext {
 	interaction: CommandInteraction;
@@ -31,9 +31,9 @@ export interface Command {
 /** A confirmation, followed by a jump link to the card or by why the card could not follow. */
 export function confirmation(deps: Deps, message: string, card: SyncOutcome): Reply {
 	const lines = [card.link ? `${message} ${card.link}` : message];
-	if (card.status === 'failed') lines.push(text.cardFailed);
-	if (card.status === 'forbidden') lines.push(text.cardForbidden(deps.config.cardChannelId));
-	return { content: lines.join('\n') };
+	if (card.status === "failed") lines.push(text.cardFailed);
+	if (card.status === "forbidden") lines.push(text.cardForbidden(deps.config.cardChannelId));
+	return { content: lines.join("\n") };
 }
 
 /** Rules every hand-entered time range must meet. `end` is null for a session that stays live. */
@@ -49,7 +49,7 @@ const MAX_TARGETS = 25;
 
 /** The people a /summary or /list is about: everyone mentioned in `target`, or the caller. */
 export function resolveTargets(ctx: CommandContext): string[] {
-	const input = stringOption(ctx.interaction, 'target');
+	const input = stringOption(ctx.interaction, "target");
 	if (input === undefined) return [ctx.actor.id];
 	const ids = parseMentions(input);
 	if (ids.length === 0) throw new UserError(text.badTarget);

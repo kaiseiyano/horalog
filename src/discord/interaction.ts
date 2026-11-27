@@ -1,5 +1,5 @@
-import { ApplicationCommandOptionType, type APIChatInputApplicationCommandInteraction } from 'discord-api-types/v10';
-import { cleanName } from '../card';
+import { ApplicationCommandOptionType, type APIChatInputApplicationCommandInteraction } from "discord-api-types/v10";
+import { cleanName } from "../card";
 
 export type CommandInteraction = APIChatInputApplicationCommandInteraction;
 
@@ -43,7 +43,7 @@ export function userOption(interaction: CommandInteraction, name: string): (Pers
 	const member = interaction.data.resolved?.members?.[found.value];
 	return {
 		id: found.value,
-		name: user ? displayName(user, member?.nick) : cleanName(''),
+		name: user ? displayName(user, member?.nick) : cleanName(""),
 		bot: user?.bot === true,
 	};
 }
@@ -54,7 +54,7 @@ export function userOption(interaction: CommandInteraction, name: string): (Pers
  * Each id appears once, in the order first seen.
  */
 export function parseMentions(input: string): string[] {
-	const withoutRoles = input.replace(/<@&\d+>/g, ' ');
+	const withoutRoles = input.replace(/<@&\d+>/g, " ");
 	const ids = [...withoutRoles.matchAll(/<@!?(\d{15,21})>|(?<![\d&])(\d{17,20})(?!\d)/g)].map((m) => m[1] ?? m[2]);
 	return [...new Set(ids)];
 }

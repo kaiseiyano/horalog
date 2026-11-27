@@ -1,8 +1,8 @@
-import type { APIInteraction } from 'discord-api-types/v10';
-import type { Deps } from './deps';
-import { createDiscordApi } from './discord/api';
-import { verifyRequest } from './discord/verify';
-import { handleInteraction } from './router';
+import type { APIInteraction } from "discord-api-types/v10";
+import type { Deps } from "./deps";
+import { createDiscordApi } from "./discord/api";
+import { verifyRequest } from "./discord/verify";
+import { handleInteraction } from "./router";
 
 /**
  * nippo-max: a Discord bot for tracking working time.
@@ -10,11 +10,11 @@ import { handleInteraction } from './router';
  */
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
-		if (request.method !== 'POST')
-			return new Response('nippo-max: Discord interactions endpoint', { status: 405, headers: { Allow: 'POST' } });
+		if (request.method !== "POST")
+			return new Response("nippo-max: Discord interactions endpoint", { status: 405, headers: { Allow: "POST" } });
 
 		const body = await verifyRequest(request, env.DISCORD_PUBLIC_KEY);
-		if (body === null) return new Response('Bad request signature', { status: 401 });
+		if (body === null) return new Response("Bad request signature", { status: 401 });
 
 		const deps: Deps = {
 			db: env.DB,

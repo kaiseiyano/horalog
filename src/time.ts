@@ -1,5 +1,5 @@
-import { UserError } from './errors';
-import { text } from './text';
+import { UserError } from "./errors";
+import { text } from "./text";
 
 /**
  * Every instant in this app is unix seconds (UTC) floored to the minute.
@@ -12,7 +12,7 @@ const JST_OFFSET = 9 * HOUR;
 
 export const floorMin = (t: number): number => t - (t % MINUTE);
 
-const pad2 = (n: number): string => String(n).padStart(2, '0');
+const pad2 = (n: number): string => String(n).padStart(2, "0");
 
 /** JST wall-clock fields of an instant. */
 function jstParts(t: number) {
@@ -77,7 +77,7 @@ export function fmtHours(seconds: number): string {
 
 /** Folds full-width digits and punctuation (Japanese IME input) to ASCII and tidies whitespace. */
 function normalize(input: string): string {
-	return input.normalize('NFKC').trim().replace(/\s+/g, ' ').replace(/\//g, '-');
+	return input.normalize("NFKC").trim().replace(/\s+/g, " ").replace(/\//g, "-");
 }
 
 export interface DateRange {
@@ -100,7 +100,7 @@ export function monthRange(t: number): DateRange {
  * Without input it is the month containing `now`.
  */
 export function parseRange(input: string | undefined, now: number): DateRange {
-	if (input === undefined || input.trim() === '') return monthRange(now);
+	if (input === undefined || input.trim() === "") return monthRange(now);
 
 	const m = /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$/.exec(normalize(input));
 	if (!m) throw new UserError(text.badDate(input));
@@ -121,7 +121,7 @@ export interface ClockTime {
 }
 
 /** What a `start` / `end` option can be: a full JST datetime, or only a time of day. */
-export type TimeInput = { kind: 'instant'; at: number } | { kind: 'clock'; clock: ClockTime };
+export type TimeInput = { kind: "instant"; at: number } | { kind: "clock"; clock: ClockTime };
 
 /** Parses `YYYY-MM-DD HH:mm` (also with a `T`) or a bare `HH:mm`. */
 export function parseTimeInput(input: string): TimeInput {
@@ -130,11 +130,11 @@ export function parseTimeInput(input: string): TimeInput {
 	const hour = Number(m[4]);
 	const minute = Number(m[5]);
 	if (hour > 23 || minute > 59) throw new UserError(text.badDateTime(input));
-	if (m[1] === undefined) return { kind: 'clock', clock: { hour, minute } };
+	if (m[1] === undefined) return { kind: "clock", clock: { hour, minute } };
 
 	const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
 	if (!isRealDate(year, month, day)) throw new UserError(text.badDateTime(input));
-	return { kind: 'instant', at: jstToUnix(year, month, day, hour, minute) };
+	return { kind: "instant", at: jstToUnix(year, month, day, hour, minute) };
 }
 
 /** The given time of day on the same JST calendar day as `ref`. */

@@ -5,13 +5,13 @@ import {
 	MessageFlags,
 	type APIInteraction,
 	type APIInteractionResponse,
-} from 'discord-api-types/v10';
-import { commands } from './commands';
-import type { Command, CommandContext, Reply } from './commands/shared';
-import type { Deps } from './deps';
-import { invoker, type CommandInteraction } from './discord/interaction';
-import { UserError } from './errors';
-import { text } from './text';
+} from "discord-api-types/v10";
+import { commands } from "./commands";
+import type { Command, CommandContext, Reply } from "./commands/shared";
+import type { Deps } from "./deps";
+import { invoker, type CommandInteraction } from "./discord/interaction";
+import { UserError } from "./errors";
+import { text } from "./text";
 
 const json = (body: APIInteractionResponse): Response => Response.json(body);
 
@@ -50,7 +50,7 @@ export async function handleInteraction(
 ): Promise<Response> {
 	if (interaction.type === InteractionType.Ping) return json({ type: InteractionResponseType.Pong });
 
-	if (!isSlashCommand(interaction)) return new Response('Unsupported interaction', { status: 400 });
+	if (!isSlashCommand(interaction)) return new Response("Unsupported interaction", { status: 400 });
 	if (!deps.config.guildId || !deps.config.cardChannelId) return ephemeral({ content: text.notConfigured });
 
 	const actor = invoker(interaction);

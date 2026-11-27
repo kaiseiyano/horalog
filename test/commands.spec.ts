@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { CardColor } from '../src/card';
-import { commands } from '../src/commands';
-import { DiscordApiError } from '../src/discord/api';
-import { commandDefinitions } from '../src/discord/commands';
-import { text } from '../src/text';
-import { breaksOf, cardOf, jst, makeDeps, member, send, sessionsOf, slash, type Member, type TestDeps } from './helpers';
+import { describe, expect, it } from "vitest";
+import { CardColor } from "../src/card";
+import { commands } from "../src/commands";
+import { DiscordApiError } from "../src/discord/api";
+import { commandDefinitions } from "../src/discord/commands";
+import { text } from "../src/text";
+import { breaksOf, cardOf, jst, makeDeps, member, send, sessionsOf, slash, type Member, type TestDeps } from "./helpers";
 
 const linkTo = (deps: TestDeps, messageId: string) =>
 	`https://discord.com/channels/${deps.config.guildId}/${deps.config.cardChannelId}/${messageId}`;
@@ -12,23 +12,23 @@ const linkTo = (deps: TestDeps, messageId: string) =>
 /** Runs /log for `who` at the given JST time. */
 async function logAt(deps: TestDeps, who: Member, at: string) {
 	deps.setNow(at);
-	return send(deps, slash(who, 'log'));
+	return send(deps, slash(who, "log"));
 }
 
 /** Inserts a finished session through the bot and returns its id. */
 async function inserted(deps: TestDeps, who: Member, start: string, end: string, target?: Member): Promise<number> {
-	const outcome = await send(deps, slash(who, 'insert', target ? { start, end, target } : { start, end }));
-	const id = /Session #(\d+) added/.exec(outcome.content ?? '')?.[1];
+	const outcome = await send(deps, slash(who, "insert", target ? { start, end, target } : { start, end }));
+	const id = /Session #(\d+) added/.exec(outcome.content ?? "")?.[1];
 	if (!id) throw new Error(`insert failed: ${outcome.content}`);
 	return Number(id);
 }
 
-describe('command registry', () => {
-	it('has a handler for every command Discord is told about, and nothing else', () => {
+describe("command registry", () => {
+	it("has a handler for every command Discord is told about, and nothing else", () => {
 		expect(Object.keys(commands).sort()).toEqual(commandDefinitions.map((c) => c.name).sort());
 	});
 
-	it('keeps every description within Discord limits', () => {
+	it("keeps every description within Discord limits", () => {
 		for (const definition of commandDefinitions) {
 			expect(definition.description.length).toBeLessThanOrEqual(100);
 			for (const option of definition.options ?? []) expect(option.description.length).toBeLessThanOrEqual(100);
@@ -36,29 +36,29 @@ describe('command registry', () => {
 	});
 });
 
-describe('/log', () => {
-	it('starts a session: defers privately, posts the card to the card channel, confirms with a link', async () => {
+describe("/log", () => {
+	it("starts a session: defers privately, posts the card to the card channel, confirms with a link", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
-		const outcome = await logAt(deps, john, '2026-11-25T09:00');
+		const john = member("John Doe");
+		const outcome = await logAt(deps, john, "2026-11-25T09:00");
 
 		const [session] = await sessionsOf(john.id);
 		expect(outcome).toMatchObject({ status: 200, type: 5, ephemeral: true });
-		expect(outcome.content).toBe(`▶️ Session #${session.id} started at 09:00. ${linkTo(deps, 'message-1')}`);
+		expect(outcome.content).toBe(`▶️ Session #${session.id} started at 09:00. ${linkTo(deps, "message-1")}`);
 
-		expect(deps.discord.callsOf('create')).toMatchObject([{ channelId: deps.config.cardChannelId }]);
+		expect(deps.discord.callsOf("create")).toMatchObject([{ channelId: deps.config.cardChannelId }]);
 		expect(cardOf(deps)).toEqual({
-			title: '`John Doe (0.00h)`',
-			description: '`Status: Working`\n`Work: 00:00 (09:00 - )`\n`Rest: 00:00`',
+			title: "`John Doe (0.00h)`",
+			description: "`Status: Working`\n`Work: 00:00 (09:00 - )`\n`Rest: 00:00`",
 			color: CardColor.Working,
 			footer: { text: `#${session.id} · 2026-11-25` },
 		});
-		expect(session).toMatchObject({ started_at: jst('2026-11-25T09:00'), ended_at: null, message_id: 'message-1' });
+		expect(session).toMatchObject({ started_at: jst("2026-11-25T09:00"), ended_at: null, message_id: "message-1" });
 	});
 
-	it('a whole day edits one message: lime, cyan, lime, grey', async () => {
+	it("a whole day edits one message: lime, cyan, lime, grey", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
+		const john = member("John Doe");
 		const colors: (number | undefined)[] = [];
 		const step = async (at: string, command: string) => {
 			deps.setNow(at);
@@ -67,82 +67,82 @@ describe('/log', () => {
 			return outcome;
 		};
 
-		await step('2026-11-25T09:00', 'log');
-		const breakStart = await step('2026-11-25T12:00', 'break');
-		const breakEnd = await step('2026-11-25T13:00', 'break');
-		const end = await step('2026-11-25T18:00', 'log');
+		await step("2026-11-25T09:00", "log");
+		const breakStart = await step("2026-11-25T12:00", "break");
+		const breakEnd = await step("2026-11-25T13:00", "break");
+		const end = await step("2026-11-25T18:00", "log");
 
 		const [session] = await sessionsOf(john.id);
 		expect(colors).toEqual([CardColor.Working, CardColor.Resting, CardColor.Working, CardColor.Finished]);
-		expect(deps.discord.callsOf('create')).toHaveLength(1);
-		expect(deps.discord.callsOf('edit')).toHaveLength(3);
+		expect(deps.discord.callsOf("create")).toHaveLength(1);
+		expect(deps.discord.callsOf("edit")).toHaveLength(3);
 
-		expect(breakStart.content).toBe(`☕ Break started at 12:00 (session #${session.id}). ${linkTo(deps, 'message-1')}`);
-		expect(breakEnd.content).toBe(`✅ Break ended at 13:00 after 01:00 (session #${session.id}). ${linkTo(deps, 'message-1')}`);
-		expect(end.content).toBe(`⏹️ Session #${session.id} ended at 18:00. Work 08:00, rest 01:00. ${linkTo(deps, 'message-1')}`);
+		expect(breakStart.content).toBe(`☕ Break started at 12:00 (session #${session.id}). ${linkTo(deps, "message-1")}`);
+		expect(breakEnd.content).toBe(`✅ Break ended at 13:00 after 01:00 (session #${session.id}). ${linkTo(deps, "message-1")}`);
+		expect(end.content).toBe(`⏹️ Session #${session.id} ended at 18:00. Work 08:00, rest 01:00. ${linkTo(deps, "message-1")}`);
 		expect(cardOf(deps)).toMatchObject({
-			title: '`John Doe (8.00h)`',
-			description: '`Status: Finished`\n`Work: 08:00 (09:00 - 18:00)`\n`Rest: 01:00 (12:00 - 13:00)`',
+			title: "`John Doe (8.00h)`",
+			description: "`Status: Finished`\n`Work: 08:00 (09:00 - 18:00)`\n`Rest: 01:00 (12:00 - 13:00)`",
 		});
 	});
 
-	it('ending during a break ends the break too', async () => {
+	it("ending during a break ends the break too", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
-		await logAt(deps, john, '2026-11-25T09:00');
-		deps.setNow('2026-11-25T12:00');
-		await send(deps, slash(john, 'break'));
+		const john = member("John Doe");
+		await logAt(deps, john, "2026-11-25T09:00");
+		deps.setNow("2026-11-25T12:00");
+		await send(deps, slash(john, "break"));
 
-		const outcome = await logAt(deps, john, '2026-11-25T12:30');
+		const outcome = await logAt(deps, john, "2026-11-25T12:30");
 		const [session] = await sessionsOf(john.id);
-		expect(outcome.content).toContain('ended at 12:30. Work 03:00, rest 00:30.');
-		expect(session.ended_at).toBe(jst('2026-11-25T12:30'));
-		expect(await breaksOf(session.id)).toEqual([{ started_at: jst('2026-11-25T12:00'), ended_at: jst('2026-11-25T12:30') }]);
-		expect(cardOf(deps)?.description).toBe('`Status: Finished`\n`Work: 03:00 (09:00 - 12:30)`\n`Rest: 00:30 (12:00 - 12:30)`');
+		expect(outcome.content).toContain("ended at 12:30. Work 03:00, rest 00:30.");
+		expect(session.ended_at).toBe(jst("2026-11-25T12:30"));
+		expect(await breaksOf(session.id)).toEqual([{ started_at: jst("2026-11-25T12:00"), ended_at: jst("2026-11-25T12:30") }]);
+		expect(cardOf(deps)?.description).toBe("`Status: Finished`\n`Work: 03:00 (09:00 - 12:30)`\n`Rest: 00:30 (12:00 - 12:30)`");
 	});
 
-	it('each session gets its own message, and the month total carries over', async () => {
+	it("each session gets its own message, and the month total carries over", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
-		await logAt(deps, john, '2026-11-25T09:00');
-		await logAt(deps, john, '2026-11-25T11:30');
-		await logAt(deps, john, '2026-11-26T09:00');
+		const john = member("John Doe");
+		await logAt(deps, john, "2026-11-25T09:00");
+		await logAt(deps, john, "2026-11-25T11:30");
+		await logAt(deps, john, "2026-11-26T09:00");
 
-		expect(deps.discord.callsOf('create')).toHaveLength(2);
-		expect(cardOf(deps, 'message-1')?.title).toBe('`John Doe (2.50h)`');
-		expect(cardOf(deps, 'message-2')).toMatchObject({ title: '`John Doe (2.50h)`', color: CardColor.Working });
+		expect(deps.discord.callsOf("create")).toHaveLength(2);
+		expect(cardOf(deps, "message-1")?.title).toBe("`John Doe (2.50h)`");
+		expect(cardOf(deps, "message-2")).toMatchObject({ title: "`John Doe (2.50h)`", color: CardColor.Working });
 	});
 
-	it('stores seconds floored to the minute, so the card always adds up', async () => {
+	it("stores seconds floored to the minute, so the card always adds up", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
-		deps.setNow(jst('2026-11-25T09:00') + 50);
-		await send(deps, slash(john, 'log'));
-		deps.setNow(jst('2026-11-25T17:00') + 10);
-		await send(deps, slash(john, 'log'));
-		expect(cardOf(deps)?.description).toContain('`Work: 08:00 (09:00 - 17:00)`');
+		const john = member("John Doe");
+		deps.setNow(jst("2026-11-25T09:00") + 50);
+		await send(deps, slash(john, "log"));
+		deps.setNow(jst("2026-11-25T17:00") + 10);
+		await send(deps, slash(john, "log"));
+		expect(cardOf(deps)?.description).toContain("`Work: 08:00 (09:00 - 17:00)`");
 	});
 
-	it('uses the nickname, then the display name, then the username, and follows renames', async () => {
+	it("uses the nickname, then the display name, then the username, and follows renames", async () => {
 		const deps = makeDeps();
-		const who = member('Nick', { globalName: 'Global', username: 'user' });
-		await logAt(deps, who, '2026-11-25T09:00');
-		expect(cardOf(deps)?.title).toBe('`Nick (0.00h)`');
+		const who = member("Nick", { globalName: "Global", username: "user" });
+		await logAt(deps, who, "2026-11-25T09:00");
+		expect(cardOf(deps)?.title).toBe("`Nick (0.00h)`");
 
-		await logAt(deps, { ...who, nick: undefined }, '2026-11-25T10:00');
-		expect(cardOf(deps)?.title).toBe('`Global (1.00h)`');
+		await logAt(deps, { ...who, nick: undefined }, "2026-11-25T10:00");
+		expect(cardOf(deps)?.title).toBe("`Global (1.00h)`");
 
-		await logAt(deps, { ...who, nick: undefined, globalName: undefined }, '2026-11-25T11:00');
-		expect(cardOf(deps, 'message-2')?.title).toBe('`user (1.00h)`');
+		await logAt(deps, { ...who, nick: undefined, globalName: undefined }, "2026-11-25T11:00");
+		expect(cardOf(deps, "message-2")?.title).toBe("`user (1.00h)`");
 	});
 
-	it('keeps the session and says so when Discord refuses the card', async () => {
+	it("keeps the session and says so when Discord refuses the card", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
+		const john = member("John Doe");
 		deps.discord.before.create = () => {
-			throw new DiscordApiError('createMessage', 403, 50013);
+			throw new DiscordApiError("createMessage", 403, 50013);
 		};
-		const outcome = await logAt(deps, john, '2026-11-25T09:00');
+		const outcome = await logAt(deps, john, "2026-11-25T09:00");
 		const [session] = await sessionsOf(john.id);
 
 		expect(session).toMatchObject({ ended_at: null, message_id: null });
@@ -150,426 +150,426 @@ describe('/log', () => {
 
 		// Once the bot can post, the next change brings the card into existence.
 		deps.discord.before.create = undefined;
-		await logAt(deps, john, '2026-11-25T10:00');
-		expect(cardOf(deps)?.description).toContain('`Status: Finished`');
+		await logAt(deps, john, "2026-11-25T10:00");
+		expect(cardOf(deps)?.description).toContain("`Status: Finished`");
 	});
 
-	it('still answers when something unexpected breaks, without leaking details', async () => {
+	it("still answers when something unexpected breaks, without leaking details", async () => {
 		const deps = makeDeps();
 		deps.db = {
 			prepare() {
-				throw new Error('D1_ERROR: secret internals');
+				throw new Error("D1_ERROR: secret internals");
 			},
 		} as unknown as D1Database;
 
-		const outcome = await send(deps, slash(member('John Doe'), 'log'));
+		const outcome = await send(deps, slash(member("John Doe"), "log"));
 		expect(outcome.type).toBe(5);
 		expect(outcome.content).toBe(text.unexpected);
 	});
 
-	it('does not throw when the reply itself cannot be delivered', async () => {
+	it("does not throw when the reply itself cannot be delivered", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
+		const john = member("John Doe");
 		deps.discord.before.original = () => {
-			throw new DiscordApiError('editOriginal', 404, 10015);
+			throw new DiscordApiError("editOriginal", 404, 10015);
 		};
-		const outcome = await logAt(deps, john, '2026-11-25T09:00');
+		const outcome = await logAt(deps, john, "2026-11-25T09:00");
 		expect(outcome.type).toBe(5);
 		expect(await sessionsOf(john.id)).toHaveLength(1); // the session was still recorded
 	});
 });
 
-describe('/break', () => {
-	it('explains that a session is needed first, and changes nothing', async () => {
+describe("/break", () => {
+	it("explains that a session is needed first, and changes nothing", async () => {
 		const deps = makeDeps();
-		const outcome = await send(deps, slash(member('John Doe'), 'break'));
-		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: '⚠️ You have no live session. Start one with `/log` first.' });
-		expect(deps.discord.callsOf('create')).toEqual([]);
+		const outcome = await send(deps, slash(member("John Doe"), "break"));
+		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "⚠️ You have no live session. Start one with `/log` first." });
+		expect(deps.discord.callsOf("create")).toEqual([]);
 	});
 
-	it('lists every break on the card', async () => {
+	it("lists every break on the card", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
-		await logAt(deps, john, '2026-11-25T09:00');
-		for (const at of ['2026-11-25T10:00', '2026-11-25T10:15', '2026-11-25T15:00']) {
+		const john = member("John Doe");
+		await logAt(deps, john, "2026-11-25T09:00");
+		for (const at of ["2026-11-25T10:00", "2026-11-25T10:15", "2026-11-25T15:00"]) {
 			deps.setNow(at);
-			await send(deps, slash(john, 'break'));
+			await send(deps, slash(john, "break"));
 		}
 		expect(cardOf(deps)).toMatchObject({
-			description: '`Status: Resting`\n`Work: 05:45 (09:00 - )`\n`Rest: 00:15 (10:00 - 10:15 | 15:00 - )`',
+			description: "`Status: Resting`\n`Work: 05:45 (09:00 - )`\n`Rest: 00:15 (10:00 - 10:15 | 15:00 - )`",
 			color: CardColor.Resting,
 		});
 	});
 });
 
-describe('/insert', () => {
-	it('adds a finished session for the caller and posts its card', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		const outcome = await send(deps, slash(john, 'insert', { start: '2026-11-25 09:00', end: '2026-11-25 18:00' }));
+describe("/insert", () => {
+	it("adds a finished session for the caller and posts its card", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const outcome = await send(deps, slash(john, "insert", { start: "2026-11-25 09:00", end: "2026-11-25 18:00" }));
 
 		const [session] = await sessionsOf(john.id);
 		expect(outcome.content).toBe(
-			`✅ Session #${session.id} added for <@${john.id}>: 2026-11-25 09:00 → 2026-11-25 18:00 (09:00). ${linkTo(deps, 'message-1')}`,
+			`✅ Session #${session.id} added for <@${john.id}>: 2026-11-25 09:00 → 2026-11-25 18:00 (09:00). ${linkTo(deps, "message-1")}`,
 		);
 		expect(cardOf(deps)).toEqual({
-			title: '`John Doe (9.00h)`',
-			description: '`Status: Finished`\n`Work: 09:00 (09:00 - 18:00)`\n`Rest: 00:00`',
+			title: "`John Doe (9.00h)`",
+			description: "`Status: Finished`\n`Work: 09:00 (09:00 - 18:00)`\n`Rest: 00:00`",
 			color: CardColor.Finished,
 			footer: { text: `#${session.id} · 2026-11-25` }, // the day it happened, not the day it was entered
 		});
 	});
 
-	it('reads bare times as the most recent start and the first end after it', async () => {
-		const deps = makeDeps('2026-11-26T01:30');
-		const john = member('John Doe');
-		const outcome = await send(deps, slash(john, 'insert', { start: '23:00', end: '1:00' }));
-		expect(outcome.content).toContain('2026-11-25 23:00 → 2026-11-26 01:00 (02:00)');
+	it("reads bare times as the most recent start and the first end after it", async () => {
+		const deps = makeDeps("2026-11-26T01:30");
+		const john = member("John Doe");
+		const outcome = await send(deps, slash(john, "insert", { start: "23:00", end: "1:00" }));
+		expect(outcome.content).toContain("2026-11-25 23:00 → 2026-11-26 01:00 (02:00)");
 	});
 
-	it('adds a session for someone else under their name, and records who entered it', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const manager = member('Manager');
-		const taro = member('Taro Yamada');
-		const id = await inserted(deps, manager, '2026-11-25 09:00', '2026-11-25 12:00', taro);
+	it("adds a session for someone else under their name, and records who entered it", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const manager = member("Manager");
+		const taro = member("Taro Yamada");
+		const id = await inserted(deps, manager, "2026-11-25 09:00", "2026-11-25 12:00", taro);
 
 		expect(await sessionsOf(manager.id)).toEqual([]);
 		expect(await sessionsOf(taro.id)).toMatchObject([{ id }]);
-		expect(cardOf(deps)?.title).toBe('`Taro Yamada (3.00h)`');
-		const row = await deps.db.prepare(`SELECT created_by FROM sessions WHERE id = ?1`).bind(id).first('created_by');
+		expect(cardOf(deps)?.title).toBe("`Taro Yamada (3.00h)`");
+		const row = await deps.db.prepare(`SELECT created_by FROM sessions WHERE id = ?1`).bind(id).first("created_by");
 		expect(row).toBe(manager.id);
 	});
 
 	it.each([
 		[
-			{ start: '2026-11-25 18:00', end: '2026-11-25 09:00' },
-			'⚠️ The start (2026-11-25 18:00) has to be before the end (2026-11-25 09:00).',
+			{ start: "2026-11-25 18:00", end: "2026-11-25 09:00" },
+			"⚠️ The start (2026-11-25 18:00) has to be before the end (2026-11-25 09:00).",
 		],
 		[
-			{ start: '2026-11-25 09:00', end: '2026-11-25 09:00' },
-			'⚠️ The start (2026-11-25 09:00) has to be before the end (2026-11-25 09:00).',
+			{ start: "2026-11-25 09:00", end: "2026-11-25 09:00" },
+			"⚠️ The start (2026-11-25 09:00) has to be before the end (2026-11-25 09:00).",
 		],
-		[{ start: '9:00', end: '11:00' }, '⚠️ 2026-11-26 11:00 is in the future. Sessions can only cover time that has already passed.'],
+		[{ start: "9:00", end: "11:00" }, "⚠️ 2026-11-26 11:00 is in the future. Sessions can only cover time that has already passed."],
 		[
-			{ start: '2026-11-27 09:00', end: '2026-11-27 10:00' },
-			'⚠️ 2026-11-27 09:00 is in the future. Sessions can only cover time that has already passed.',
-		],
-		[
-			{ start: '2026-10-25 09:00', end: '2026-11-25 18:00' },
-			'⚠️ 2026-10-25 09:00 → 2026-11-25 18:00 is longer than 24 hours. Check the dates.',
+			{ start: "2026-11-27 09:00", end: "2026-11-27 10:00" },
+			"⚠️ 2026-11-27 09:00 is in the future. Sessions can only cover time that has already passed.",
 		],
 		[
-			{ start: 'yesterday', end: '18:00' },
-			'⚠️ `yesterday` is not a time I can read. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`. Times are JST.',
+			{ start: "2026-10-25 09:00", end: "2026-11-25 18:00" },
+			"⚠️ 2026-10-25 09:00 → 2026-11-25 18:00 is longer than 24 hours. Check the dates.",
 		],
-	])('refuses %j', async (options, message) => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		const outcome = await send(deps, slash(john, 'insert', options));
+		[
+			{ start: "yesterday", end: "18:00" },
+			"⚠️ `yesterday` is not a time I can read. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`. Times are JST.",
+		],
+	])("refuses %j", async (options, message) => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const outcome = await send(deps, slash(john, "insert", options));
 		expect(outcome.content).toBe(message);
 		expect(await sessionsOf(john.id)).toEqual([]);
-		expect(deps.discord.callsOf('create')).toEqual([]);
+		expect(deps.discord.callsOf("create")).toEqual([]);
 	});
 
-	it('refuses an overlap and names the session in the way', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		const existing = await inserted(deps, john, '2026-11-25 09:00', '2026-11-25 12:00');
-		const outcome = await send(deps, slash(john, 'insert', { start: '2026-11-25 11:00', end: '2026-11-25 13:00' }));
+	it("refuses an overlap and names the session in the way", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const existing = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 12:00");
+		const outcome = await send(deps, slash(john, "insert", { start: "2026-11-25 11:00", end: "2026-11-25 13:00" }));
 		expect(outcome.content).toBe(`⚠️ 2026-11-25 11:00 → 2026-11-25 13:00 overlaps session #${existing} of the same person.`);
 		expect(await sessionsOf(john.id)).toHaveLength(1);
 	});
 
-	it('refuses a bot as the target', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
+	it("refuses a bot as the target", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
 		const outcome = await send(
 			deps,
-			slash(member('John Doe'), 'insert', {
-				start: '2026-11-25 09:00',
-				end: '2026-11-25 10:00',
-				target: member('Some Bot', { bot: true }),
+			slash(member("John Doe"), "insert", {
+				start: "2026-11-25 09:00",
+				end: "2026-11-25 10:00",
+				target: member("Some Bot", { bot: true }),
 			}),
 		);
 		expect(outcome.content).toBe(text.targetIsBot);
 	});
 });
 
-describe('/update', () => {
-	it('moves the end of a finished session and redraws its card in place', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		const id = await inserted(deps, john, '2026-11-25 09:00', '2026-11-25 18:00');
+describe("/update", () => {
+	it("moves the end of a finished session and redraws its card in place", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const id = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
 
-		const outcome = await send(deps, slash(john, 'update', { id, end: '19:30' }));
+		const outcome = await send(deps, slash(john, "update", { id, end: "19:30" }));
 		expect(outcome).toMatchObject({ type: 5, ephemeral: true });
-		expect(outcome.content).toBe(`✅ Session #${id} updated: 2026-11-25 09:00 → 2026-11-25 19:30 (10:30). ${linkTo(deps, 'message-1')}`);
-		expect(deps.discord.callsOf('create')).toHaveLength(1);
+		expect(outcome.content).toBe(`✅ Session #${id} updated: 2026-11-25 09:00 → 2026-11-25 19:30 (10:30). ${linkTo(deps, "message-1")}`);
+		expect(deps.discord.callsOf("create")).toHaveLength(1);
 		expect(cardOf(deps)).toMatchObject({
-			title: '`John Doe (10.50h)`',
-			description: expect.stringContaining('`Work: 10:30 (09:00 - 19:30)`'),
+			title: "`John Doe (10.50h)`",
+			description: expect.stringContaining("`Work: 10:30 (09:00 - 19:30)`"),
 		});
 	});
 
-	it('lets anyone correct someone else, keeping the owner on the card and noting the editor', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const taro = member('Taro Yamada');
-		const colleague = member('Colleague');
-		const id = await inserted(deps, taro, '2026-11-25 09:00', '2026-11-25 18:00');
+	it("lets anyone correct someone else, keeping the owner on the card and noting the editor", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const taro = member("Taro Yamada");
+		const colleague = member("Colleague");
+		const id = await inserted(deps, taro, "2026-11-25 09:00", "2026-11-25 18:00");
 
-		const outcome = await send(deps, slash(colleague, 'update', { id, start: '2026-11-25 10:00' }));
+		const outcome = await send(deps, slash(colleague, "update", { id, start: "2026-11-25 10:00" }));
 		expect(outcome.content).toContain(`Session #${id} updated: 2026-11-25 10:00 → 2026-11-25 18:00 (08:00).`);
-		expect(cardOf(deps)?.title).toBe('`Taro Yamada (8.00h)`');
-		expect(await deps.db.prepare(`SELECT updated_by FROM sessions WHERE id = ?1`).bind(id).first('updated_by')).toBe(colleague.id);
+		expect(cardOf(deps)?.title).toBe("`Taro Yamada (8.00h)`");
+		expect(await deps.db.prepare(`SELECT updated_by FROM sessions WHERE id = ?1`).bind(id).first("updated_by")).toBe(colleague.id);
 	});
 
-	it('finishes a forgotten live session at the first such time after it started', async () => {
+	it("finishes a forgotten live session at the first such time after it started", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
-		await logAt(deps, john, '2026-11-24T09:00');
+		const john = member("John Doe");
+		await logAt(deps, john, "2026-11-24T09:00");
 		const [{ id }] = await sessionsOf(john.id);
 
-		deps.setNow('2026-11-26T10:00'); // two days later
-		const outcome = await send(deps, slash(john, 'update', { id, end: '18:00' }));
+		deps.setNow("2026-11-26T10:00"); // two days later
+		const outcome = await send(deps, slash(john, "update", { id, end: "18:00" }));
 		expect(outcome.content).toContain(`Session #${id} updated: 2026-11-24 09:00 → 2026-11-24 18:00 (09:00).`);
-		expect(cardOf(deps)).toMatchObject({ color: CardColor.Finished, title: '`John Doe (9.00h)`' });
+		expect(cardOf(deps)).toMatchObject({ color: CardColor.Finished, title: "`John Doe (9.00h)`" });
 
 		// The person is free to start a new session.
-		expect((await logAt(deps, john, '2026-11-26T10:05')).content).toContain('started at 10:05');
+		expect((await logAt(deps, john, "2026-11-26T10:05")).content).toContain("started at 10:05");
 	});
 
-	it('moves the start of a live session, which stays live', async () => {
+	it("moves the start of a live session, which stays live", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
-		await logAt(deps, john, '2026-11-25T09:20');
+		const john = member("John Doe");
+		await logAt(deps, john, "2026-11-25T09:20");
 		const [{ id }] = await sessionsOf(john.id);
 
-		deps.setNow('2026-11-25T11:00');
-		const outcome = await send(deps, slash(john, 'update', { id, start: '9:00' }));
-		expect(outcome.content).toBe(`✅ Session #${id} updated: 2026-11-25 09:00 → still live. ${linkTo(deps, 'message-1')}`);
-		expect(cardOf(deps)?.description).toBe('`Status: Working`\n`Work: 02:00 (09:00 - )`\n`Rest: 00:00`');
+		deps.setNow("2026-11-25T11:00");
+		const outcome = await send(deps, slash(john, "update", { id, start: "9:00" }));
+		expect(outcome.content).toBe(`✅ Session #${id} updated: 2026-11-25 09:00 → still live. ${linkTo(deps, "message-1")}`);
+		expect(cardOf(deps)?.description).toBe("`Status: Working`\n`Work: 02:00 (09:00 - )`\n`Rest: 00:00`");
 	});
 
-	it('says what happened to breaks that no longer fit', async () => {
+	it("says what happened to breaks that no longer fit", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
-		await logAt(deps, john, '2026-11-25T09:00');
-		for (const at of ['2026-11-25T10:00', '2026-11-25T10:30', '2026-11-25T15:00', '2026-11-25T16:00']) {
+		const john = member("John Doe");
+		await logAt(deps, john, "2026-11-25T09:00");
+		for (const at of ["2026-11-25T10:00", "2026-11-25T10:30", "2026-11-25T15:00", "2026-11-25T16:00"]) {
 			deps.setNow(at);
-			await send(deps, slash(john, 'break'));
+			await send(deps, slash(john, "break"));
 		}
-		await logAt(deps, john, '2026-11-25T18:00');
+		await logAt(deps, john, "2026-11-25T18:00");
 		const [{ id }] = await sessionsOf(john.id);
 
-		const outcome = await send(deps, slash(john, 'update', { id, start: '10:15', end: '15:00' }));
-		expect(outcome.content).toContain('(04:30). 1 break removed, 1 break shortened to fit the new times.');
-		expect(cardOf(deps)?.description).toBe('`Status: Finished`\n`Work: 04:30 (10:15 - 15:00)`\n`Rest: 00:15 (10:15 - 10:30)`');
+		const outcome = await send(deps, slash(john, "update", { id, start: "10:15", end: "15:00" }));
+		expect(outcome.content).toContain("(04:30). 1 break removed, 1 break shortened to fit the new times.");
+		expect(cardOf(deps)?.description).toBe("`Status: Finished`\n`Work: 04:30 (10:15 - 15:00)`\n`Rest: 00:15 (10:15 - 10:30)`");
 	});
 
 	it.each([
 		[{}, text.nothingToUpdate],
-		[{ end: '25:00' }, '⚠️ `25:00` is not a time I can read. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`. Times are JST.'],
-		[{ start: '2026-11-25 19:00' }, '⚠️ The start (2026-11-25 19:00) has to be before the end (2026-11-25 18:00).'],
-		[{ end: '2026-11-27 09:00' }, '⚠️ 2026-11-27 09:00 is in the future. Sessions can only cover time that has already passed.'],
-	])('refuses %j and leaves the session alone', async (options, message) => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		const id = await inserted(deps, john, '2026-11-25 09:00', '2026-11-25 18:00');
+		[{ end: "25:00" }, "⚠️ `25:00` is not a time I can read. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`. Times are JST."],
+		[{ start: "2026-11-25 19:00" }, "⚠️ The start (2026-11-25 19:00) has to be before the end (2026-11-25 18:00)."],
+		[{ end: "2026-11-27 09:00" }, "⚠️ 2026-11-27 09:00 is in the future. Sessions can only cover time that has already passed."],
+	])("refuses %j and leaves the session alone", async (options, message) => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const id = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
 
-		const outcome = await send(deps, slash(john, 'update', { id, ...options }));
+		const outcome = await send(deps, slash(john, "update", { id, ...options }));
 		expect(outcome.content).toBe(message);
-		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst('2026-11-25T09:00'), ended_at: jst('2026-11-25T18:00'), rev: 0 }]);
-		expect(deps.discord.callsOf('edit')).toEqual([]);
+		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-25T09:00"), ended_at: jst("2026-11-25T18:00"), rev: 0 }]);
+		expect(deps.discord.callsOf("edit")).toEqual([]);
 	});
 
-	it('refuses to run into another session, and to touch one that does not exist', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		const morning = await inserted(deps, john, '2026-11-25 09:00', '2026-11-25 12:00');
-		const afternoon = await inserted(deps, john, '2026-11-25 13:00', '2026-11-25 18:00');
+	it("refuses to run into another session, and to touch one that does not exist", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const morning = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 12:00");
+		const afternoon = await inserted(deps, john, "2026-11-25 13:00", "2026-11-25 18:00");
 
-		const overlap = await send(deps, slash(john, 'update', { id: afternoon, start: '11:00' }));
+		const overlap = await send(deps, slash(john, "update", { id: afternoon, start: "11:00" }));
 		expect(overlap.content).toBe(`⚠️ 2026-11-25 11:00 → 2026-11-25 18:00 overlaps session #${morning} of the same person.`);
 
-		const missing = await send(deps, slash(john, 'update', { id: 2_000_000_000, start: '11:00' }));
-		expect(missing.content).toBe('⚠️ There is no session #2000000000.');
+		const missing = await send(deps, slash(john, "update", { id: 2_000_000_000, start: "11:00" }));
+		expect(missing.content).toBe("⚠️ There is no session #2000000000.");
 	});
 });
 
-describe('/delete', () => {
-	it('removes the session from totals but keeps its message, marked as deleted', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		const kept = await inserted(deps, john, '2026-11-24 09:00', '2026-11-24 12:00');
-		const gone = await inserted(deps, john, '2026-11-25 09:00', '2026-11-25 18:00');
+describe("/delete", () => {
+	it("removes the session from totals but keeps its message, marked as deleted", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const kept = await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 12:00");
+		const gone = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
 
-		const outcome = await send(deps, slash(john, 'delete', { id: gone }));
+		const outcome = await send(deps, slash(john, "delete", { id: gone }));
 		expect(outcome).toMatchObject({ type: 5, ephemeral: true });
 		expect(outcome.content).toBe(
-			`🗑️ Session #${gone} of <@${john.id}> deleted (2026-11-25 09:00 → 2026-11-25 18:00). ${linkTo(deps, 'message-2')}`,
+			`🗑️ Session #${gone} of <@${john.id}> deleted (2026-11-25 09:00 → 2026-11-25 18:00). ${linkTo(deps, "message-2")}`,
 		);
 		expect(deps.discord.messages.size).toBe(2); // nothing was removed from the channel
-		expect(cardOf(deps, 'message-2')).toMatchObject({
-			title: '`John Doe (3.00h)`',
-			description: '`Status: Deleted`\n`Work: 09:00 (09:00 - 18:00)`\n`Rest: 00:00`',
+		expect(cardOf(deps, "message-2")).toMatchObject({
+			title: "`John Doe (3.00h)`",
+			description: "`Status: Deleted`\n`Work: 09:00 (09:00 - 18:00)`\n`Rest: 00:00`",
 			color: CardColor.Deleted,
 		});
 
-		const summary = await send(deps, slash(john, 'summary'));
+		const summary = await send(deps, slash(john, "summary"));
 		expect(summary.embed?.description).toBe(`<@${john.id}> \`3.00h · 1 session\``);
 		expect(kept).not.toBe(gone);
 	});
 
-	it('cannot be repeated, and reports unknown ids', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		const id = await inserted(deps, john, '2026-11-25 09:00', '2026-11-25 18:00');
-		await send(deps, slash(john, 'delete', { id }));
+	it("cannot be repeated, and reports unknown ids", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const id = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
+		await send(deps, slash(john, "delete", { id }));
 
-		expect((await send(deps, slash(john, 'delete', { id }))).content).toBe(`⚠️ There is no session #${id}.`);
-		expect((await send(deps, slash(john, 'update', { id, end: '19:00' }))).content).toBe(`⚠️ There is no session #${id}.`);
+		expect((await send(deps, slash(john, "delete", { id }))).content).toBe(`⚠️ There is no session #${id}.`);
+		expect((await send(deps, slash(john, "update", { id, end: "19:00" }))).content).toBe(`⚠️ There is no session #${id}.`);
 	});
 
-	it('deleting a live session ends it, so /log starts a new one', async () => {
+	it("deleting a live session ends it, so /log starts a new one", async () => {
 		const deps = makeDeps();
-		const john = member('John Doe');
-		const colleague = member('Colleague');
-		await logAt(deps, john, '2026-11-25T09:00');
+		const john = member("John Doe");
+		const colleague = member("Colleague");
+		await logAt(deps, john, "2026-11-25T09:00");
 		const [{ id }] = await sessionsOf(john.id);
 
-		deps.setNow('2026-11-25T09:30');
-		await send(deps, slash(colleague, 'delete', { id })); // anyone may delete
-		expect(cardOf(deps)).toMatchObject({ description: expect.stringContaining('`Status: Deleted`'), color: CardColor.Deleted });
+		deps.setNow("2026-11-25T09:30");
+		await send(deps, slash(colleague, "delete", { id })); // anyone may delete
+		expect(cardOf(deps)).toMatchObject({ description: expect.stringContaining("`Status: Deleted`"), color: CardColor.Deleted });
 
-		const next = await logAt(deps, john, '2026-11-25T09:40');
-		expect(next.content).toContain('started at 09:40');
-		expect(deps.discord.callsOf('create')).toHaveLength(2);
+		const next = await logAt(deps, john, "2026-11-25T09:40");
+		expect(next.content).toContain("started at 09:40");
+		expect(deps.discord.callsOf("create")).toHaveLength(2);
 	});
 });
 
-describe('/summary', () => {
-	it('answers inline and privately, for the caller and the current month by default', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		await inserted(deps, john, '2026-11-24 09:00', '2026-11-24 18:00');
-		await inserted(deps, john, '2026-11-25 09:00', '2026-11-25 12:30');
-		await inserted(deps, john, '2026-10-30 09:00', '2026-10-30 12:00'); // last month
+describe("/summary", () => {
+	it("answers inline and privately, for the caller and the current month by default", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 18:00");
+		await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 12:30");
+		await inserted(deps, john, "2026-10-30 09:00", "2026-10-30 12:00"); // last month
 		const callsBefore = deps.discord.calls.length;
 
-		const outcome = await send(deps, slash(john, 'summary'));
+		const outcome = await send(deps, slash(john, "summary"));
 		expect(outcome).toMatchObject({ status: 200, type: 4, ephemeral: true });
 		expect(outcome.embed).toEqual({
-			title: '`Summary 2026-11`',
+			title: "`Summary 2026-11`",
 			description: `<@${john.id}> \`12.50h · 2 sessions\``,
 			color: CardColor.Finished,
 		});
 		expect(deps.discord.calls).toHaveLength(callsBefore); // a read needs no Discord call at all
 	});
 
-	it('takes a year, a month or a day', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		await inserted(deps, john, '2026-11-24 09:00', '2026-11-24 18:00');
-		await inserted(deps, john, '2026-10-30 09:00', '2026-10-30 12:00');
+	it("takes a year, a month or a day", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 18:00");
+		await inserted(deps, john, "2026-10-30 09:00", "2026-10-30 12:00");
 
-		const of = async (date: string) => (await send(deps, slash(john, 'summary', { date }))).embed;
-		expect(await of('2026')).toMatchObject({ title: '`Summary 2026`', description: `<@${john.id}> \`12.00h · 2 sessions\`` });
-		expect(await of('2026-10')).toMatchObject({ title: '`Summary 2026-10`', description: `<@${john.id}> \`3.00h · 1 session\`` });
-		expect(await of('2026-11-24')).toMatchObject({ title: '`Summary 2026-11-24`', description: `<@${john.id}> \`9.00h · 1 session\`` });
-		expect(await of('2026-11-23')).toMatchObject({ description: `<@${john.id}> \`0.00h · 0 sessions\`` });
+		const of = async (date: string) => (await send(deps, slash(john, "summary", { date }))).embed;
+		expect(await of("2026")).toMatchObject({ title: "`Summary 2026`", description: `<@${john.id}> \`12.00h · 2 sessions\`` });
+		expect(await of("2026-10")).toMatchObject({ title: "`Summary 2026-10`", description: `<@${john.id}> \`3.00h · 1 session\`` });
+		expect(await of("2026-11-24")).toMatchObject({ title: "`Summary 2026-11-24`", description: `<@${john.id}> \`9.00h · 1 session\`` });
+		expect(await of("2026-11-23")).toMatchObject({ description: `<@${john.id}> \`0.00h · 0 sessions\`` });
 	});
 
-	it('takes several mentioned people, in the order given, with a total', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const [john, taro, hana] = [member('John Doe'), member('Taro'), member('Hana')];
+	it("takes several mentioned people, in the order given, with a total", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const [john, taro, hana] = [member("John Doe"), member("Taro"), member("Hana")];
 		for (let day = 2; day <= 13; day++) {
-			const d = String(day).padStart(2, '0');
+			const d = String(day).padStart(2, "0");
 			await inserted(deps, john, `2026-11-${d} 09:00`, `2026-11-${d} 20:00`);
 		}
-		await inserted(deps, taro, '2026-11-24 09:00', '2026-11-24 17:15');
-		await logAt(deps, taro, '2026-11-26T09:00'); // live for an hour at "now"
-		deps.setNow('2026-11-26T10:00');
+		await inserted(deps, taro, "2026-11-24 09:00", "2026-11-24 17:15");
+		await logAt(deps, taro, "2026-11-26T09:00"); // live for an hour at "now"
+		deps.setNow("2026-11-26T10:00");
 
 		const outcome = await send(
 			deps,
-			slash(hana, 'summary', { date: '2026-11', target: `<@${taro.id}> <@!${john.id}>,<@${hana.id}> <@${taro.id}>` }),
+			slash(hana, "summary", { date: "2026-11", target: `<@${taro.id}> <@!${john.id}>,<@${hana.id}> <@${taro.id}>` }),
 		);
 		expect(outcome.embed?.description).toBe(
 			[
 				`<@${taro.id}> \`  8.25h ·  1 session · live +01:00\``,
 				`<@${john.id}> \`132.00h · 12 sessions\``,
 				`<@${hana.id}> \`  0.00h ·  0 sessions\``,
-				'`Total: 140.25h · 13 sessions · live +01:00`',
-			].join('\n'),
+				"`Total: 140.25h · 13 sessions · live +01:00`",
+			].join("\n"),
 		);
 	});
 
 	it.each([
-		[{ date: '2026-13' }, '⚠️ `2026-13` is not a date I can read. Use `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.'],
-		[{ target: 'everyone' }, text.badTarget],
-		[{ target: '<@&123456789012345678>' }, text.badTarget], // a role, not a person
-	])('refuses %j', async (options, message) => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const outcome = await send(deps, slash(member('John Doe'), 'summary', options));
+		[{ date: "2026-13" }, "⚠️ `2026-13` is not a date I can read. Use `YYYY`, `YYYY-MM` or `YYYY-MM-DD`."],
+		[{ target: "everyone" }, text.badTarget],
+		[{ target: "<@&123456789012345678>" }, text.badTarget], // a role, not a person
+	])("refuses %j", async (options, message) => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const outcome = await send(deps, slash(member("John Doe"), "summary", options));
 		expect(outcome).toMatchObject({ type: 4, ephemeral: true, content: message });
 	});
 
-	it('refuses more people than fit in one reply', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const crowd = Array.from({ length: 26 }, (_, i) => `<@${100000000000000000n + BigInt(i)}>`).join(' ');
-		expect((await send(deps, slash(member('John Doe'), 'summary', { target: crowd }))).content).toBe(text.tooManyTargets(25));
+	it("refuses more people than fit in one reply", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const crowd = Array.from({ length: 26 }, (_, i) => `<@${100000000000000000n + BigInt(i)}>`).join(" ");
+		expect((await send(deps, slash(member("John Doe"), "summary", { target: crowd }))).content).toBe(text.tooManyTargets(25));
 	});
 });
 
-describe('/list', () => {
-	it('lists sessions oldest first with their ids, then the totals', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const john = member('John Doe');
-		const first = await inserted(deps, john, '2026-11-24 09:00', '2026-11-24 18:00');
-		const second = await inserted(deps, john, '2026-11-25 22:00', '2026-11-26 01:30');
-		await logAt(deps, john, '2026-11-26T09:00');
+describe("/list", () => {
+	it("lists sessions oldest first with their ids, then the totals", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const first = await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 18:00");
+		const second = await inserted(deps, john, "2026-11-25 22:00", "2026-11-26 01:30");
+		await logAt(deps, john, "2026-11-26T09:00");
 		const live = (await sessionsOf(john.id)).at(-1)!.id;
-		deps.setNow('2026-11-26T10:15');
+		deps.setNow("2026-11-26T10:15");
 
-		const outcome = await send(deps, slash(john, 'list'));
+		const outcome = await send(deps, slash(john, "list"));
 		const width = String(live).length;
 		const id = (n: number) => `#${String(n).padStart(width)}`;
 		expect(outcome).toMatchObject({ type: 4, ephemeral: true });
 		expect(outcome.embed).toEqual({
-			title: '`Sessions 2026-11`',
+			title: "`Sessions 2026-11`",
 			description: [
 				`<@${john.id}>`,
 				`\`${id(first)}  11-24  09:00 - 18:00  09:00\``,
 				`\`${id(second)}  11-25  22:00 - 01:30  03:30\``,
 				`\`${id(live)}  11-26  09:00 -        01:15  live\``,
-				'`12.50h · 2 sessions · live +01:15`',
-			].join('\n'),
+				"`12.50h · 2 sessions · live +01:15`",
+			].join("\n"),
 			color: CardColor.Finished,
 		});
 	});
 
-	it('groups by person when several are mentioned', async () => {
-		const deps = makeDeps('2026-11-26T10:00');
-		const [john, taro] = [member('John Doe'), member('Taro')];
-		const a = await inserted(deps, john, '2026-11-24 09:00', '2026-11-24 10:00');
-		const b = await inserted(deps, taro, '2026-11-24 09:00', '2026-11-24 11:00');
+	it("groups by person when several are mentioned", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const [john, taro] = [member("John Doe"), member("Taro")];
+		const a = await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 10:00");
+		const b = await inserted(deps, taro, "2026-11-24 09:00", "2026-11-24 11:00");
 
-		const outcome = await send(deps, slash(john, 'list', { date: '2026-11-24', target: `<@${john.id}> <@${taro.id}>` }));
+		const outcome = await send(deps, slash(john, "list", { date: "2026-11-24", target: `<@${john.id}> <@${taro.id}>` }));
 		const width = Math.max(String(a).length, String(b).length);
-		expect(outcome.embed?.title).toBe('`Sessions 2026-11-24`');
+		expect(outcome.embed?.title).toBe("`Sessions 2026-11-24`");
 		expect(outcome.embed?.description).toBe(
 			[
 				`<@${john.id}>\n\`#${String(a).padStart(width)}  11-24  09:00 - 10:00  01:00\`\n\`1.00h · 1 session\``,
 				`<@${taro.id}>\n\`#${String(b).padStart(width)}  11-24  09:00 - 11:00  02:00\`\n\`2.00h · 1 session\``,
-			].join('\n\n'),
+			].join("\n\n"),
 		);
 	});
 
-	it('shows only the latest sessions when a period holds more than fit, and says so', async () => {
-		const deps = makeDeps('2026-12-31T23:00');
-		const john = member('John Doe');
+	it("shows only the latest sessions when a period holds more than fit, and says so", async () => {
+		const deps = makeDeps("2026-12-31T23:00");
+		const john = member("John Doe");
 		const statements = [];
 		for (let i = 0; i < 130; i++) {
-			const start = jst('2026-01-01T00:00') + i * 2 * 86400;
+			const start = jst("2026-01-01T00:00") + i * 2 * 86400;
 			statements.push(
 				deps.db
 					.prepare(
@@ -581,32 +581,32 @@ describe('/list', () => {
 		}
 		await deps.db.batch(statements);
 
-		const { embed } = await send(deps, slash(john, 'list', { date: '2026' }));
-		const lines = embed!.description!.split('\n');
+		const { embed } = await send(deps, slash(john, "list", { date: "2026" }));
+		const lines = embed!.description!.split("\n");
 		expect(embed!.description!.length).toBeLessThanOrEqual(4096);
-		expect(lines.filter((line) => line.startsWith('`#'))).toHaveLength(100);
-		expect(lines.at(-1)).toBe('Showing the latest 100 of 130. Narrow the date range to see the rest.');
-		expect(lines).toContain('`130.00h · 130 sessions`'); // totals still cover the whole year
-		expect(lines[1]).toContain('  03-02  '); // the 31st session: the 30 oldest were left out
+		expect(lines.filter((line) => line.startsWith("`#"))).toHaveLength(100);
+		expect(lines.at(-1)).toBe("Showing the latest 100 of 130. Narrow the date range to see the rest.");
+		expect(lines).toContain("`130.00h · 130 sessions`"); // totals still cover the whole year
+		expect(lines[1]).toContain("  03-02  "); // the 31st session: the 30 oldest were left out
 	});
 });
 
-describe('routing', () => {
-	it('refuses another server', async () => {
+describe("routing", () => {
+	it("refuses another server", async () => {
 		const deps = makeDeps();
-		const outcome = await send(deps, slash(member('Stranger'), 'log', {}, '999999999999999999'));
+		const outcome = await send(deps, slash(member("Stranger"), "log", {}, "999999999999999999"));
 		expect(outcome).toMatchObject({ type: 4, ephemeral: true, content: text.wrongGuild });
 		expect(deps.discord.calls).toEqual([]);
 	});
 
-	it('says so when the server or card channel is not configured', async () => {
+	it("says so when the server or card channel is not configured", async () => {
 		const deps = makeDeps();
-		deps.config = { guildId: '', cardChannelId: '' };
-		expect((await send(deps, slash(member('John Doe'), 'log', {}, ''))).content).toBe(text.notConfigured);
+		deps.config = { guildId: "", cardChannelId: "" };
+		expect((await send(deps, slash(member("John Doe"), "log", {}, ""))).content).toBe(text.notConfigured);
 	});
 
-	it('answers an unknown command instead of timing out', async () => {
+	it("answers an unknown command instead of timing out", async () => {
 		const deps = makeDeps();
-		expect((await send(deps, slash(member('John Doe'), 'dance'))).content).toBe('⚠️ I do not know the command `/dance`.');
+		expect((await send(deps, slash(member("John Doe"), "dance"))).content).toBe("⚠️ I do not know the command `/dance`.");
 	});
 });

@@ -1,6 +1,6 @@
-import type { APIEmbed } from 'discord-api-types/v10';
+import type { APIEmbed } from "discord-api-types/v10";
 
-const API_BASE = 'https://discord.com/api/v10';
+const API_BASE = "https://discord.com/api/v10";
 const REQUEST_TIMEOUT_MS = 5000;
 /** A 429 asking us to wait longer than this is treated as a failure instead of being waited out. */
 const MAX_RETRY_AFTER_SECONDS = 2;
@@ -37,7 +37,7 @@ export interface DiscordApi {
 }
 
 export class DiscordApiError extends Error {
-	override name = 'DiscordApiError';
+	override name = "DiscordApiError";
 	constructor(
 		/** Which call failed. Never contains a token. */
 		readonly operation: string,
@@ -45,7 +45,7 @@ export class DiscordApiError extends Error {
 		/** Discord's JSON error code, when the response carried one. */
 		readonly code: number | undefined,
 	) {
-		super(`Discord ${operation} failed: HTTP ${status}${code === undefined ? '' : ` (code ${code})`}`);
+		super(`Discord ${operation} failed: HTTP ${status}${code === undefined ? "" : ` (code ${code})`}`);
 	}
 }
 
@@ -64,8 +64,8 @@ export function createDiscordApi(options: DiscordApiOptions): DiscordApi {
 
 	async function request(operation: string, method: string, path: string, body: MessageBody, useBotToken: boolean): Promise<Response> {
 		const headers: Record<string, string> = {
-			'Content-Type': 'application/json',
-			'User-Agent': 'DiscordBot (https://developers.cloudflare.com/workers/, 1.0.0)',
+			"Content-Type": "application/json",
+			"User-Agent": "DiscordBot (https://developers.cloudflare.com/workers/, 1.0.0)",
 		};
 		if (useBotToken) headers.Authorization = `Bot ${options.botToken}`;
 		// Nothing this bot sends should ever ping anyone.
@@ -82,32 +82,32 @@ export function createDiscordApi(options: DiscordApiOptions): DiscordApi {
 
 			const error = (await response.json().catch(() => null)) as { code?: unknown; retry_after?: unknown } | null;
 			if (response.status === 429 && attempt === 0) {
-				const retryAfter = typeof error?.retry_after === 'number' ? error.retry_after : Number(response.headers.get('Retry-After'));
+				const retryAfter = typeof error?.retry_after === "number" ? error.retry_after : Number(response.headers.get("Retry-After"));
 				if (Number.isFinite(retryAfter) && retryAfter <= MAX_RETRY_AFTER_SECONDS) {
 					await sleep(Math.max(0, retryAfter) * 1000);
 					continue;
 				}
 			}
-			throw new DiscordApiError(operation, response.status, typeof error?.code === 'number' ? error.code : undefined);
+			throw new DiscordApiError(operation, response.status, typeof error?.code === "number" ? error.code : undefined);
 		}
 	}
 
 	return {
 		async createMessage(channelId, body) {
-			const response = await request('createMessage', 'POST', `/channels/${channelId}/messages`, body, true);
+			const response = await request("createMessage", "POST", `/channels/${channelId}/messages`, body, true);
 			const message = (await response.json()) as PostedMessage;
 			return { id: message.id, channel_id: message.channel_id };
 		},
 
 		async editMessage(channelId, messageId, body) {
-			await request('editMessage', 'PATCH', `/channels/${channelId}/messages/${messageId}`, body, true);
+			await request("editMessage", "PATCH", `/channels/${channelId}/messages/${messageId}`, body, true);
 		},
 
 		async editOriginal(applicationId, interactionToken, body) {
 			const path = `/webhooks/${applicationId}/${interactionToken}/messages/@original`;
 			for (let attempt = 0; ; attempt++) {
 				try {
-					await request('editOriginal', 'PATCH', path, body, false);
+					await request("editOriginal", "PATCH", path, body, false);
 					return;
 				} catch (error) {
 					const notReadyYet = error instanceof DiscordApiError && error.status === 404 && attempt < ORIGINAL_NOT_READY_RETRIES;

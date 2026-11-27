@@ -1,8 +1,8 @@
-import type { APIEmbed } from 'discord-api-types/v10';
-import type { Deps } from './deps';
-import { DiscordApiError, DiscordErrorCode } from './discord/api';
-import { claimCard, forgetCardMessage, getRev, loadCardRecord, releaseCardClaim, saveCardMessage, type CardRecord } from './repo';
-import { floorMin, fmtDate, fmtDuration, fmtHours, fmtTime } from './time';
+import type { APIEmbed } from "discord-api-types/v10";
+import type { Deps } from "./deps";
+import { DiscordApiError, DiscordErrorCode } from "./discord/api";
+import { claimCard, forgetCardMessage, getRev, loadCardRecord, releaseCardClaim, saveCardMessage, type CardRecord } from "./repo";
+import { floorMin, fmtDate, fmtDuration, fmtHours, fmtTime } from "./time";
 
 /**
  * The session card: the one Discord message that represents a session.
@@ -19,18 +19,18 @@ export type CardStatus = keyof typeof CardColor;
 
 /** Names go inside inline code in the title, so they must not contain backticks or line breaks. */
 export function cleanName(name: string): string {
-	const cleaned = name.replace(/`/g, "'").replace(/\s+/g, ' ').trim().slice(0, 64);
-	return cleaned === '' ? 'Unknown' : cleaned;
+	const cleaned = name.replace(/`/g, "'").replace(/\s+/g, " ").trim().slice(0, 64);
+	return cleaned === "" ? "Unknown" : cleaned;
 }
 
-export function cardStatus(record: Pick<CardRecord, 'session' | 'breaks'>): CardStatus {
-	if (record.session.deleted_at !== null) return 'Deleted';
-	if (record.session.ended_at !== null) return 'Finished';
-	return record.breaks.some((b) => b.ended_at === null) ? 'Resting' : 'Working';
+export function cardStatus(record: Pick<CardRecord, "session" | "breaks">): CardStatus {
+	if (record.session.deleted_at !== null) return "Deleted";
+	if (record.session.ended_at !== null) return "Finished";
+	return record.breaks.some((b) => b.ended_at === null) ? "Resting" : "Working";
 }
 
 /** Seconds worked and rested. For a live session both run up to `now`; a live break counts as rest. */
-export function workAndRest(record: Pick<CardRecord, 'session' | 'breaks'>, now: number): { work: number; rest: number } {
+export function workAndRest(record: Pick<CardRecord, "session" | "breaks">, now: number): { work: number; rest: number } {
 	const end = record.session.ended_at ?? Math.max(now, record.session.started_at);
 	const rest = record.breaks.reduce((sum, b) => sum + Math.max(0, (b.ended_at ?? end) - b.started_at), 0);
 	return { work: Math.max(0, end - record.session.started_at - rest), rest };
@@ -41,13 +41,13 @@ export function renderCard(record: CardRecord, now: number): APIEmbed {
 	const status = cardStatus(record);
 	const { work, rest } = workAndRest(record, now);
 
-	const span = `${fmtTime(session.started_at)} - ${session.ended_at === null ? '' : fmtTime(session.ended_at)}`;
-	const breakSpans = breaks.map((b) => `${fmtTime(b.started_at)} - ${b.ended_at === null ? '' : fmtTime(b.ended_at)}`);
-	const restLine = breakSpans.length > 0 ? `${fmtDuration(rest)} (${breakSpans.join(' | ')})` : fmtDuration(rest);
+	const span = `${fmtTime(session.started_at)} - ${session.ended_at === null ? "" : fmtTime(session.ended_at)}`;
+	const breakSpans = breaks.map((b) => `${fmtTime(b.started_at)} - ${b.ended_at === null ? "" : fmtTime(b.ended_at)}`);
+	const restLine = breakSpans.length > 0 ? `${fmtDuration(rest)} (${breakSpans.join(" | ")})` : fmtDuration(rest);
 
 	return {
-		title: `\`${cleanName(record.name ?? '')} (${fmtHours(record.monthSeconds)})\``,
-		description: [`\`Status: ${status}\``, `\`Work: ${fmtDuration(work)} (${span})\``, `\`Rest: ${restLine}\``].join('\n'),
+		title: `\`${cleanName(record.name ?? "")} (${fmtHours(record.monthSeconds)})\``,
+		description: [`\`Status: ${status}\``, `\`Work: ${fmtDuration(work)} (${span})\``, `\`Rest: ${restLine}\``].join("\n"),
 		color: CardColor[status],
 		footer: { text: `#${session.id} · ${fmtDate(session.started_at)}` },
 	};
@@ -55,13 +55,13 @@ export function renderCard(record: CardRecord, now: number): APIEmbed {
 
 export type SyncStatus =
 	/** The card shows the session's current state. */
-	| 'synced'
+	| "synced"
 	/** Another request is posting this card right now and will bring it up to date. */
-	| 'pending'
+	| "pending"
 	/** Discord could not be reached or refused. The next change to the session tries again. */
-	| 'failed'
+	| "failed"
 	/** The bot cannot see or post in the card channel. */
-	| 'forbidden';
+	| "forbidden";
 
 export interface SyncOutcome {
 	status: SyncStatus;
@@ -87,7 +87,7 @@ export async function syncCard(deps: Deps, sessionId: number): Promise<SyncOutco
 		for (let round = 0; round < MAX_SYNC_ROUNDS; round++) {
 			const raw = deps.now();
 			record = (await loadCardRecord(deps.db, sessionId)) ?? undefined;
-			if (!record) return { status: 'failed' };
+			if (!record) return { status: "failed" };
 			const { session } = record;
 			const embed = renderCard(record, floorMin(raw));
 
@@ -106,8 +106,8 @@ export async function syncCard(deps: Deps, sessionId: number): Promise<SyncOutco
 				}
 			} else {
 				// A session deleted before its card was ever posted needs no card.
-				if (session.deleted_at !== null) return { status: 'synced', record };
-				if (!(await claimCard(deps.db, sessionId, raw))) return { status: 'pending', record };
+				if (session.deleted_at !== null) return { status: "synced", record };
+				if (!(await claimCard(deps.db, sessionId, raw))) return { status: "pending", record };
 				let posted;
 				try {
 					posted = await deps.discord.createMessage(deps.config.cardChannelId, { embeds: [embed] });
@@ -119,10 +119,10 @@ export async function syncCard(deps: Deps, sessionId: number): Promise<SyncOutco
 				link = messageLink(deps.config.guildId, posted.channel_id, posted.id);
 			}
 
-			if ((await getRev(deps.db, sessionId)) === session.rev) return { status: 'synced', link, record };
+			if ((await getRev(deps.db, sessionId)) === session.rev) return { status: "synced", link, record };
 		}
 		// Still changing after several rounds; whoever is changing it is syncing too.
-		return { status: 'pending', link, record };
+		return { status: "pending", link, record };
 	} catch (error) {
 		console.error(`card sync failed for session ${sessionId}:`, error);
 		const forbidden =
@@ -130,7 +130,7 @@ export async function syncCard(deps: Deps, sessionId: number): Promise<SyncOutco
 			(error.code === DiscordErrorCode.UnknownChannel ||
 				error.code === DiscordErrorCode.MissingAccess ||
 				error.code === DiscordErrorCode.MissingPermissions);
-		return { status: forbidden ? 'forbidden' : 'failed', link, record };
+		return { status: forbidden ? "forbidden" : "failed", link, record };
 	}
 }
 

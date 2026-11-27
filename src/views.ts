@@ -1,7 +1,7 @@
-import type { APIEmbed } from 'discord-api-types/v10';
-import { CardColor } from './card';
-import type { ListRow, Totals } from './repo';
-import { fmtDuration, fmtHours, fmtMonthDay, fmtTime } from './time';
+import type { APIEmbed } from "discord-api-types/v10";
+import { CardColor } from "./card";
+import type { ListRow, Totals } from "./repo";
+import { fmtDuration, fmtHours, fmtMonthDay, fmtTime } from "./time";
 
 /**
  * The /summary and /list replies. Same visual language as the session card: one grey embed whose
@@ -11,8 +11,8 @@ import { fmtDuration, fmtHours, fmtMonthDay, fmtTime } from './time';
 /** Discord's limit for an embed description. */
 const DESCRIPTION_LIMIT = 4096;
 
-const sessionsWord = (n: number): string => (n === 1 ? 'session' : 'sessions');
-const liveSuffix = (liveSeconds: number | null): string => (liveSeconds === null ? '' : ` · live +${fmtDuration(liveSeconds)}`);
+const sessionsWord = (n: number): string => (n === 1 ? "session" : "sessions");
+const liveSuffix = (liveSeconds: number | null): string => (liveSeconds === null ? "" : ` · live +${fmtDuration(liveSeconds)}`);
 
 /** "132.50h · 22 sessions · live +01:15", with the numbers padded to the given widths so lines align. */
 function totalsText(totals: Totals, hoursWidth = 0, countWidth = 0): string {
@@ -39,7 +39,7 @@ export function renderSummary(label: string, totals: Map<string, Totals>): APIEm
 	const lines = [...totals].map(([userId, t]) => `<@${userId}> \`${totalsText(t, hoursWidth, countWidth)}\``);
 	if (all.length > 1) lines.push(`\`Total: ${totalsText(grandTotal(all))}\``);
 
-	return { title: `\`Summary ${label}\``, description: lines.join('\n'), color: CardColor.Finished };
+	return { title: `\`Summary ${label}\``, description: lines.join("\n"), color: CardColor.Finished };
 }
 
 /**
@@ -54,8 +54,8 @@ export function renderList(label: string, rows: ListRow[], totals: Map<string, T
 
 	const rowLine = (row: ListRow): string => {
 		const id = `#${String(row.id).padStart(idWidth)}`;
-		const end = row.ended_at === null ? '     ' : fmtTime(row.ended_at);
-		const live = row.ended_at === null ? '  live' : '';
+		const end = row.ended_at === null ? "     " : fmtTime(row.ended_at);
+		const live = row.ended_at === null ? "  live" : "";
 		return `\`${id}  ${fmtMonthDay(row.started_at)}  ${fmtTime(row.started_at)} - ${end}  ${fmtDuration(row.work_seconds)}${live}\``;
 	};
 
@@ -72,9 +72,9 @@ export function renderList(label: string, rows: ListRow[], totals: Map<string, T
 
 	const blocks = [...totals].map(([userId, t]) => {
 		const own = shown.filter((row) => row.user_id === userId).reverse();
-		return [`<@${userId}>`, ...own.map(rowLine), `\`${totalsText(t)}\``].join('\n');
+		return [`<@${userId}>`, ...own.map(rowLine), `\`${totalsText(t)}\``].join("\n");
 	});
 	if (shown.length < inRange) blocks.push(note(shown.length));
 
-	return { title: `\`Sessions ${label}\``, description: blocks.join('\n\n'), color: CardColor.Finished };
+	return { title: `\`Sessions ${label}\``, description: blocks.join("\n\n"), color: CardColor.Finished };
 }

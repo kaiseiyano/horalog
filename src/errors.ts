@@ -3,5 +3,5 @@
  * Anything else that is thrown is reported to them as a generic failure and logged.
  */
 export class UserError extends Error {
-	override name = 'UserError';
+	override name = "UserError";
 }

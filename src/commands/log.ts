@@ -1,9 +1,9 @@
-import { syncCard, workAndRest } from '../card';
-import { UserError } from '../errors';
-import { toggleLog, upsertUser } from '../repo';
-import { text } from '../text';
-import { floorMin, fmtDuration, fmtTime } from '../time';
-import { confirmation, type Command } from './shared';
+import { syncCard, workAndRest } from "../card";
+import { UserError } from "../errors";
+import { toggleLog, upsertUser } from "../repo";
+import { text } from "../text";
+import { floorMin, fmtDuration, fmtTime } from "../time";
+import { confirmation, type Command } from "./shared";
 
 /** /log: start a session, or end the live one (and its live break). */
 export const log: Command = {
@@ -14,11 +14,11 @@ export const log: Command = {
 		await upsertUser(deps.db, actor.id, actor.name, raw);
 
 		const result = await toggleLog(deps.db, actor.id, now, raw);
-		if (result.action === 'just_started') throw new UserError(text.logJustStarted(result.sessionId));
+		if (result.action === "just_started") throw new UserError(text.logJustStarted(result.sessionId));
 
 		const card = await syncCard(deps, result.sessionId);
 		const session = card.record?.session;
-		if (result.action === 'started') {
+		if (result.action === "started") {
 			return confirmation(deps, text.logStarted(result.sessionId, fmtTime(session?.started_at ?? now)), card);
 		}
 		const { work, rest } = card.record ? workAndRest(card.record, now) : { work: 0, rest: 0 };

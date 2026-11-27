@@ -1,4 +1,4 @@
-import { monthRange } from './time';
+import { monthRange } from "./time";
 
 /**
  * All SQL lives here.
@@ -14,9 +14,9 @@ import { monthRange } from './time';
  */
 
 /** SQLite's largest integer: "no end yet" when comparing intervals. Kept in SQL text because JS numbers cannot hold it. */
-const FOREVER = '9223372036854775807';
+const FOREVER = "9223372036854775807";
 /** Selects sessions that are running. Use on the `sessions` table without an alias. */
-const LIVE = 'ended_at IS NULL AND deleted_at IS NULL';
+const LIVE = "ended_at IS NULL AND deleted_at IS NULL";
 
 export interface SessionRow {
 	id: number;
@@ -34,7 +34,7 @@ export interface BreakRow {
 	ended_at: number | null;
 }
 
-const SESSION_COLUMNS = 'id, user_id, started_at, ended_at, channel_id, message_id, rev, deleted_at';
+const SESSION_COLUMNS = "id, user_id, started_at, ended_at, channel_id, message_id, rev, deleted_at";
 
 // ---- users ----
 
@@ -53,10 +53,10 @@ export async function upsertUser(db: D1Database, userId: string, name: string, r
 // ---- /log ----
 
 export type LogResult =
-	| { action: 'started'; sessionId: number }
-	| { action: 'ended'; sessionId: number }
+	| { action: "started"; sessionId: number }
+	| { action: "ended"; sessionId: number }
 	/** Another request started a session for this user at the same moment; nothing was changed. */
-	| { action: 'just_started'; sessionId: number };
+	| { action: "just_started"; sessionId: number };
 
 /** Ends the user's live session (and its live break), or starts a new session when there is none. */
 export async function toggleLog(db: D1Database, userId: string, now: number, raw: number): Promise<LogResult> {
@@ -80,7 +80,7 @@ export async function toggleLog(db: D1Database, userId: string, now: number, raw
 				.bind(userId, now, raw),
 		]);
 		const ended = closed.results[0];
-		if (ended) return { action: 'ended', sessionId: ended.id };
+		if (ended) return { action: "ended", sessionId: ended.id };
 
 		// Starts at `now`, or right after the user's latest session if that somehow ended later.
 		const started = await db
@@ -92,11 +92,11 @@ export async function toggleLog(db: D1Database, userId: string, now: number, raw
 			)
 			.bind(userId, now, raw)
 			.first<{ id: number }>();
-		if (started) return { action: 'started', sessionId: started.id };
+		if (started) return { action: "started", sessionId: started.id };
 
 		// A concurrent /log started a session between our two statements.
 		const live = await findLiveSession(db, userId);
-		if (live) return { action: 'just_started', sessionId: live.id };
+		if (live) return { action: "just_started", sessionId: live.id };
 		// ...and it is already gone again. Start over once.
 	}
 	throw new Error(`toggleLog could not settle for user ${userId}`);
@@ -109,11 +109,11 @@ export async function findLiveSession(db: D1Database, userId: string): Promise<S
 // ---- /break ----
 
 export type BreakResult =
-	| { action: 'started'; sessionId: number; startedAt: number }
-	| { action: 'ended'; sessionId: number; startedAt: number; endedAt: number }
-	| { action: 'no_session' }
+	| { action: "started"; sessionId: number; startedAt: number }
+	| { action: "ended"; sessionId: number; startedAt: number; endedAt: number }
+	| { action: "no_session" }
 	/** Another request started a break at the same moment; nothing was changed. */
-	| { action: 'just_started'; sessionId: number };
+	| { action: "just_started"; sessionId: number };
 
 /** Ends the live break of the user's live session, or starts one. */
 export async function toggleBreak(db: D1Database, userId: string, now: number, raw: number): Promise<BreakResult> {
@@ -133,7 +133,7 @@ export async function toggleBreak(db: D1Database, userId: string, now: number, r
 		bumpRev,
 	]);
 	const ended = closed.results[0];
-	if (ended) return { action: 'ended', sessionId: ended.session_id, startedAt: ended.started_at, endedAt: ended.ended_at };
+	if (ended) return { action: "ended", sessionId: ended.session_id, startedAt: ended.started_at, endedAt: ended.ended_at };
 
 	// Inserted only if the user has a live session with no live break. Never starts before the session or the previous break ended.
 	const [opened] = await db.batch<{ session_id: number; started_at: number }>([
@@ -150,10 +150,10 @@ export async function toggleBreak(db: D1Database, userId: string, now: number, r
 		bumpRev,
 	]);
 	const started = opened.results[0];
-	if (started) return { action: 'started', sessionId: started.session_id, startedAt: started.started_at };
+	if (started) return { action: "started", sessionId: started.session_id, startedAt: started.started_at };
 
 	const live = await findLiveSession(db, userId);
-	return live ? { action: 'just_started', sessionId: live.id } : { action: 'no_session' };
+	return live ? { action: "just_started", sessionId: live.id } : { action: "no_session" };
 }
 
 // ---- /insert, /update, /delete ----
@@ -162,7 +162,7 @@ export async function toggleBreak(db: D1Database, userId: string, now: number, r
 const overlapping = (userExpr: string, startExpr: string, endExpr: string, exceptIdExpr?: string) =>
 	`SELECT o.id FROM sessions o
 	 WHERE o.user_id = ${userExpr} AND o.deleted_at IS NULL
-	   ${exceptIdExpr ? `AND o.id <> ${exceptIdExpr}` : ''}
+	   ${exceptIdExpr ? `AND o.id <> ${exceptIdExpr}` : ""}
 	   AND o.started_at < COALESCE(${endExpr}, ${FOREVER})
 	   AND COALESCE(o.ended_at, ${FOREVER}) > ${startExpr}`;
 
@@ -177,7 +177,7 @@ export async function insertSession(
 		.prepare(
 			`INSERT INTO sessions (user_id, started_at, ended_at, created_by, updated_by, created_at, updated_at)
 			 SELECT ?1, ?2, ?3, ?4, ?4, ?5, ?5
-			 WHERE NOT EXISTS (${overlapping('?1', '?2', '?3')})
+			 WHERE NOT EXISTS (${overlapping("?1", "?2", "?3")})
 			 RETURNING id`,
 		)
 		.bind(input.userId, input.start, input.end, input.actorId, input.raw)
@@ -185,7 +185,7 @@ export async function insertSession(
 	if (inserted) return { ok: true, sessionId: inserted.id };
 
 	const conflicts = await db
-		.prepare(`${overlapping('?1', '?2', '?3')} ORDER BY o.started_at LIMIT 5`)
+		.prepare(`${overlapping("?1", "?2", "?3")} ORDER BY o.started_at LIMIT 5`)
 		.bind(input.userId, input.start, input.end)
 		.all<{ id: number }>();
 	return { ok: false, conflicts: conflicts.results.map((row) => row.id) };
@@ -197,11 +197,11 @@ export async function getSession(db: D1Database, id: number): Promise<SessionRow
 }
 
 export type UpdateResult =
-	| { status: 'ok'; removedBreaks: number; shortenedBreaks: number }
-	| { status: 'overlap'; conflicts: number[] }
+	| { status: "ok"; removedBreaks: number; shortenedBreaks: number }
+	| { status: "overlap"; conflicts: number[] }
 	/** The session changed after it was read (its rev moved). Read it again and retry. */
-	| { status: 'stale' }
-	| { status: 'not_found' };
+	| { status: "stale" }
+	| { status: "not_found" };
 
 /**
  * Sets a session's start and end (`end` null keeps it live), then fits its breaks into the new range:
@@ -219,7 +219,7 @@ export async function updateSession(
 			.prepare(
 				`UPDATE sessions SET started_at = ?2, ended_at = ?3, rev = rev + 1, updated_at = ?5, updated_by = ?6
 				 WHERE id = ?1 AND deleted_at IS NULL AND rev = ?4
-				   AND NOT EXISTS (${overlapping('sessions.user_id', '?2', '?3', 'sessions.id')})
+				   AND NOT EXISTS (${overlapping("sessions.user_id", "?2", "?3", "sessions.id")})
 				 RETURNING id`,
 			)
 			.bind(input.id, input.start, input.end, input.expectedRev, input.raw, input.actorId),
@@ -248,18 +248,18 @@ export async function updateSession(
 			.bind(input.id),
 	]);
 	if (updated.results.length > 0) {
-		return { status: 'ok', removedBreaks: removed.results.length, shortenedBreaks: shortened.results.length };
+		return { status: "ok", removedBreaks: removed.results.length, shortenedBreaks: shortened.results.length };
 	}
 
 	// Nothing was written. Work out why.
 	const current = await getSession(db, input.id);
-	if (!current) return { status: 'not_found' };
-	if (current.rev !== input.expectedRev) return { status: 'stale' };
+	if (!current) return { status: "not_found" };
+	if (current.rev !== input.expectedRev) return { status: "stale" };
 	const conflicts = await db
-		.prepare(`${overlapping('?1', '?2', '?3', '?4')} ORDER BY o.started_at LIMIT 5`)
+		.prepare(`${overlapping("?1", "?2", "?3", "?4")} ORDER BY o.started_at LIMIT 5`)
 		.bind(current.user_id, input.start, input.end, input.id)
 		.all<{ id: number }>();
-	return conflicts.results.length > 0 ? { status: 'overlap', conflicts: conflicts.results.map((row) => row.id) } : { status: 'stale' };
+	return conflicts.results.length > 0 ? { status: "overlap", conflicts: conflicts.results.map((row) => row.id) } : { status: "stale" };
 }
 
 /** Soft-deletes a session, ending it (and its live break) first if it was live. Returns the row as deleted, or null. */
@@ -411,7 +411,7 @@ const sessionsInRange = (userCount: number) =>
 	        COALESCE((SELECT SUM(COALESCE(b.ended_at, MAX(?1, b.started_at)) - b.started_at) FROM breaks b WHERE b.session_id = s.id), 0) AS rest
 	 FROM sessions s
 	 WHERE s.deleted_at IS NULL AND s.started_at >= ?2 AND s.started_at < ?3
-	   AND s.user_id IN (${Array.from({ length: userCount }, (_, i) => `?${i + 4}`).join(', ')})`;
+	   AND s.user_id IN (${Array.from({ length: userCount }, (_, i) => `?${i + 4}`).join(", ")})`;
 
 function totalsStatement(db: D1Database, q: ReportQuery): D1PreparedStatement {
 	return db

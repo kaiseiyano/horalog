@@ -19,7 +19,7 @@ function importPublicKey(publicKeyHex: string): Promise<CryptoKey | null> {
 	let key = keys.get(publicKeyHex);
 	if (!key) {
 		const bytes = hexToBytes(publicKeyHex, 32);
-		key = bytes ? crypto.subtle.importKey('raw', bytes, { name: 'Ed25519' }, false, ['verify']).catch(() => null) : Promise.resolve(null);
+		key = bytes ? crypto.subtle.importKey("raw", bytes, { name: "Ed25519" }, false, ["verify"]).catch(() => null) : Promise.resolve(null);
 		keys.set(publicKeyHex, key);
 	}
 	return key;
@@ -30,16 +30,16 @@ function importPublicKey(publicKeyHex: string): Promise<CryptoKey | null> {
  * The body must be used exactly as returned: the signature covers these bytes, not a re-serialized copy.
  */
 export async function verifyRequest(request: Request, publicKeyHex: string): Promise<string | null> {
-	const signature = hexToBytes(request.headers.get('X-Signature-Ed25519') ?? '', 64);
-	const timestamp = request.headers.get('X-Signature-Timestamp');
+	const signature = hexToBytes(request.headers.get("X-Signature-Ed25519") ?? "", 64);
+	const timestamp = request.headers.get("X-Signature-Timestamp");
 	const body = await request.text();
 	if (!signature || !timestamp) return null;
 
 	const key = await importPublicKey(publicKeyHex);
 	if (!key) {
-		console.error('DISCORD_PUBLIC_KEY is not a valid Ed25519 public key (expected 64 hex characters)');
+		console.error("DISCORD_PUBLIC_KEY is not a valid Ed25519 public key (expected 64 hex characters)");
 		return null;
 	}
-	const valid = await crypto.subtle.verify('Ed25519', key, signature, encoder.encode(timestamp + body)).catch(() => false);
+	const valid = await crypto.subtle.verify("Ed25519", key, signature, encoder.encode(timestamp + body)).catch(() => false);
 	return valid ? body : null;
 }
