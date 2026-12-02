@@ -595,14 +595,14 @@ describe("routing", () => {
 	it("refuses another server", async () => {
 		const deps = makeDeps();
 		const outcome = await send(deps, slash(member("Stranger"), "log", {}, "999999999999999999"));
-		expect(outcome).toMatchObject({ type: 4, ephemeral: true, content: text.wrongGuild });
+		expect(outcome).toMatchObject({ type: 4, ephemeral: true, content: text.wrong_guild });
 		expect(deps.discord.calls).toEqual([]);
 	});
 
 	it("says so when the server or card channel is not configured", async () => {
 		const deps = makeDeps();
 		deps.config = { guildId: "", cardChannelId: "" };
-		expect((await send(deps, slash(member("John Doe"), "log", {}, ""))).content).toBe(text.notConfigured);
+		expect((await send(deps, slash(member("John Doe"), "log", {}, ""))).content).toBe(text.not_configured);
 	});
 
 	it("answers an unknown command instead of timing out", async () => {

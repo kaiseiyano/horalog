@@ -10,10 +10,10 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" 
 
 export const text = {
 	// ---- setup and routing ----
-	notConfigured: "⚠️ This bot is not configured yet: `DISCORD_GUILD_ID` and `CARD_CHANNEL_ID` must be set on the Worker.",
-	wrongGuild: "⚠️ This bot is not set up for this server.",
-	unknownCommand: (name: string) => `⚠️ I do not know the command ${code("/" + name)}.`,
-	unexpected: "⚠️ Something went wrong on my side. Check the status message before trying again.",
+	not_configured: "Error: `DISCORD_GUILD_ID` and `CARD_CHANNEL_ID` are not set.",
+	wrong_guild: "Error: Bot not configured for this server.",
+	unknown_command: (name: string) => `Error: Unknown command ${code("/" + name)}.`,
+	unexpected: "Error: Unexpected error occurred. Try again later.",
 
 	// ---- input ----
 	badDate: (input: string) => `⚠️ ${code(input)} is not a date I can read. Use \`YYYY\`, \`YYYY-MM\` or \`YYYY-MM-DD\`.`,
