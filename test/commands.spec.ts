@@ -607,6 +607,6 @@ describe("routing", () => {
 
 	it("answers an unknown command instead of timing out", async () => {
 		const deps = makeDeps();
-		expect((await send(deps, slash(member("John Doe"), "dance"))).content).toBe("⚠️ I do not know the command `/dance`.");
+		expect((await send(deps, slash(member("John Doe"), "dance"))).content).toBe("Error: Unknown command `/dance`.");
 	});
 });
