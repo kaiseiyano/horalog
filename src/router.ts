@@ -1,10 +1,13 @@
 import { ApplicationCommandType, InteractionResponseType, InteractionType, MessageFlags, type APIInteraction } from "discord-api-types/v10";
 import { commands } from "./commands";
-import type { Command, CommandContext, Reply } from "./commands/shared";
+import type { CommandContext, Reply } from "./commands/shared";
 import type { Deps } from "./deps";
 import { invoker, type CommandInteraction } from "./discord/interaction";
 import { UserError } from "./errors";
 import { text } from "./text";
+
+/** How long the confirmation of a successful command stays before it is removed. */
+const SUCCESS_VISIBLE_MS = 2000;
 
 /** An immediate reply only the person who ran the command can see. */
 const ephemeral = (reply: Reply): Response =>
@@ -17,20 +20,23 @@ function isSlashCommand(interaction: APIInteraction): interaction is CommandInte
 	return interaction.type === InteractionType.ApplicationCommand && interaction.data.type === ApplicationCommandType.ChatInput;
 }
 
-/** Runs a command without throwing. */
-async function runSafely(command: Command, deps: Deps, ctx: CommandContext): Promise<Reply> {
-	try {
-		return await command.run(deps, ctx);
-	} catch (error) {
-		if (error instanceof UserError) {
-			return { content: error.message };
-		}
-
-		// log unexpected errors to the console
-		console.error(`/${ctx.interaction.data.name} failed (interaction ${ctx.interaction.id}):`, error);
-
-		return { content: text.unexpected };
+/** What to tell the person when a command throws. */
+function failure(ctx: CommandContext, error: unknown): Reply {
+	if (error instanceof UserError) {
+		return { content: error.message };
 	}
+
+	// log unexpected errors to the console
+	console.error(`/${ctx.interaction.data.name} failed (interaction ${ctx.interaction.id}):`, error);
+
+	return { content: text.unexpected };
+}
+
+/** Confirms a successful command for a moment, then removes the confirmation so nothing is left behind. */
+async function confirmBriefly(deps: Deps, interaction: CommandInteraction): Promise<void> {
+	await deps.discord.editOriginal(interaction.application_id, interaction.token, { content: text.success });
+	await deps.sleep(SUCCESS_VISIBLE_MS);
+	await deps.discord.deleteOriginal(interaction.application_id, interaction.token);
 }
 
 /** Answers a verified interaction. */
@@ -65,14 +71,20 @@ export async function handleInteraction(
 
 	const ctx: CommandContext = { interaction, actor };
 
+	// read-only commands answer inline: the reply is the answer
 	if (!command.defer) {
-		return ephemeral(await runSafely(command, deps, ctx));
+		return ephemeral(await command.run(deps, ctx).catch((error) => failure(ctx, error)));
 	}
 
+	// the "thinking" reply becomes a confirmation that is removed after a moment, or the error, which stays
 	waitUntil(
-		runSafely(command, deps, ctx)
-			.then((reply) => deps.discord.editOriginal(interaction.application_id, interaction.token, reply))
-			.catch((error) => console.error(`could not deliver the reply to interaction ${interaction.id}:`, error)),
+		command
+			.run(deps, ctx)
+			.then(
+				() => confirmBriefly(deps, interaction),
+				(error) => deps.discord.editOriginal(interaction.application_id, interaction.token, failure(ctx, error)),
+			)
+			.catch((error) => console.error(`could not finish the reply to interaction ${interaction.id}:`, error)),
 	);
 
 	return Response.json({ type: InteractionResponseType.DeferredChannelMessageWithSource, data: { flags: MessageFlags.Ephemeral } });

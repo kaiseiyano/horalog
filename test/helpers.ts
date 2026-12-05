@@ -20,9 +20,11 @@ export const jst = (iso: string): number => Date.parse(`${iso}:00+09:00`) / 1000
 export const uid = (): string => String(BigInt.asUintN(62, BigInt(`0x${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`)));
 
 export interface FakeCall {
-	op: "create" | "edit" | "original";
+	/** "original" fills in a deferred reply, "delete" removes it. */
+	op: "create" | "edit" | "original" | "delete";
 	channelId?: string;
 	messageId?: string;
+	/** Empty for "delete", which sends nothing. */
 	body: MessageBody;
 }
 
@@ -38,6 +40,7 @@ export interface FakeDiscord extends DiscordApi {
 		create?: (channelId: string, body: MessageBody) => Promise<void> | void;
 		edit?: (channelId: string, messageId: string, body: MessageBody) => Promise<void> | void;
 		original?: (body: MessageBody) => Promise<void> | void;
+		delete?: () => Promise<void> | void;
 	};
 	callsOf(op: FakeCall["op"]): FakeCall[];
 }
@@ -69,6 +72,10 @@ export function fakeDiscord(): FakeDiscord {
 			fake.calls.push({ op: "original", body });
 			fake.originals.push(body);
 		},
+		async deleteOriginal(_applicationId, _token) {
+			await fake.before.delete?.();
+			fake.calls.push({ op: "delete", body: {} });
+		},
 	};
 	return fake;
 }
@@ -77,15 +84,22 @@ export interface TestDeps extends Deps {
 	discord: FakeDiscord;
 	/** Moves the fixed clock. Accepts unix seconds or a JST string like '2026-11-25T09:00'. */
 	setNow(at: number | string): void;
+	/** Every wait that was asked for, in milliseconds. None of them actually takes time. */
+	slept: number[];
 }
 
-/** Real local D1, fake Discord, and a clock that only moves when the test says so. */
+/** Real local D1, fake Discord, a clock that only moves when the test says so, and waits that are over at once. */
 export function makeDeps(start: number | string = "2026-11-25T09:00"): TestDeps {
 	let now = typeof start === "string" ? jst(start) : start;
+	const slept: number[] = [];
 	return {
 		db: env.DB,
 		discord: fakeDiscord(),
 		now: () => now,
+		sleep: async (ms) => {
+			slept.push(ms);
+		},
+		slept,
 		config: { guildId: env.DISCORD_GUILD_ID, cardChannelId: env.CARD_CHANNEL_ID },
 		setNow(at) {
 			now = typeof at === "string" ? jst(at) : at;
@@ -166,6 +180,8 @@ export interface Outcome {
 	type: number;
 	/** Whether the reply is only visible to the caller. */
 	ephemeral: boolean;
+	/** Whether the reply was removed again afterwards, as the confirmation of a successful command is. */
+	removed: boolean;
 	/** The text the person ends up seeing. */
 	content: string | undefined;
 	/** The embed the person ends up seeing. */
@@ -175,17 +191,18 @@ export interface Outcome {
 /** Sends an interaction through the router and waits for all deferred work, like a full request would. */
 export async function send(deps: TestDeps, interaction: APIInteraction): Promise<Outcome> {
 	const background: Promise<unknown>[] = [];
-	const before = deps.discord.originals.length;
+	const before = { originals: deps.discord.originals.length, deletes: deps.discord.callsOf("delete").length };
 	const response = await handleInteraction(deps, interaction, (work) => background.push(work));
 	await Promise.all(background);
 
 	const body = (await response.json()) as { type: number; data?: { flags?: number; content?: string; embeds?: APIEmbed[] } };
-	// A deferred reply is delivered by editing the original response afterwards.
-	const delivered = deps.discord.originals.length > before ? deps.discord.originals.at(-1) : body.data;
+	// A deferred reply is finished afterwards: filled in with the error, or with a confirmation that is then removed.
+	const delivered = deps.discord.originals.length > before.originals ? deps.discord.originals.at(-1) : body.data;
 	return {
 		status: response.status,
 		type: body.type,
 		ephemeral: body.data?.flags === 64,
+		removed: deps.discord.callsOf("delete").length > before.deletes,
 		content: delivered?.content,
 		embed: delivered?.embeds?.[0],
 	};

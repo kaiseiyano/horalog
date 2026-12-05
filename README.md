@@ -26,11 +26,12 @@ Each work session has one message in a fixed channel. The message is posted when
 
 - **`date`** is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Default: the current month. A session counts towards the day and month it started in.
 - **`target`** on `/summary` and `/list` is one or more @mentions typed into the option, for example `target:@John @Taro`. Default: you. On `/insert` it is a single user picked from Discord's list.
-- **`start` / `end`** are `YYYY-MM-DD HH:mm`, or just `HH:mm`. A bare `HH:mm` means: for an inserted start, the most recent such time; for a changed start, the one nearest the current start; for any end, the first one after the start. The reply always shows the full dates it settled on.
+- **`start` / `end`** are `YYYY-MM-DD HH:mm`, or just `HH:mm`. A bare `HH:mm` means: for an inserted start, the most recent such time; for a changed start, the one nearest the current start; for any end, the first one after the start. The session message shows the times it settled on.
 - All times are JST and are kept to the minute.
 - Sessions of one person cannot overlap, cannot be in the future, and cannot be longer than 24 hours when entered by hand.
 - Totals count finished sessions. A live session is shown next to them as `live +HH:MM`.
 - Anyone can insert, update or delete anyone's sessions. Who did it is stored with the session and written to the Worker's logs.
+- A command that works answers `Success.`, which disappears after a few seconds: the session message shows the result. A failure is answered with `Error: ...`, which stays. `/summary` and `/list` answer with their result.
 - Replies to commands are only visible to the person who ran them. The session messages are public.
 
 ## Setup
@@ -89,8 +90,8 @@ Discord can only reach a public URL, so real commands need a deployed Worker (or
 ## How it works
 
 - `src/index.ts` checks Discord's Ed25519 signature on every request and hands the interaction to `src/router.ts`.
-- Commands that change data (`/log`, `/break`, `/insert`, `/update`, `/delete`) reply with a private "thinking" placeholder straight away, do the work after the response, then fill the placeholder in. `/summary` and `/list` answer directly.
+- Commands that change data (`/log`, `/break`, `/insert`, `/update`, `/delete`) reply with a private "thinking" placeholder straight away and do the work after the response. Then they turn the placeholder into `Success.` and remove it a few seconds later, or fill it in with the error if the command failed. `/summary` and `/list` answer directly.
 - `src/repo.ts` holds all SQL. Every state change is a single conditional statement, so two commands arriving together cannot leave two live sessions, or a break running on a finished session.
 - `src/card.ts` draws the session message and keeps it in step with the database (`syncCard`). The database is the source of truth: if Discord cannot be reached, the change is still saved and the message catches up on the session's next change.
-- `src/views.ts` draws `/summary` and `/list`; `src/text.ts` holds every sentence the bot says.
+- `src/views.ts` draws `/summary` and `/list`; `src/text.ts` holds every message the bot replies with.
 - `/delete` is a soft delete: the row stays in D1 with `deleted_at` set and is ignored everywhere.

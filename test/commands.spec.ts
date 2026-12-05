@@ -6,9 +6,6 @@ import { commandDefinitions } from "../src/discord/commands";
 import { text } from "../src/text";
 import { breaksOf, cardOf, jst, makeDeps, member, send, sessionsOf, slash, type Member, type TestDeps } from "./helpers";
 
-const linkTo = (deps: TestDeps, messageId: string) =>
-	`https://discord.com/channels/${deps.config.guildId}/${deps.config.cardChannelId}/${messageId}`;
-
 /** Runs /log for `who` at the given JST time. */
 async function logAt(deps: TestDeps, who: Member, at: string) {
 	deps.setNow(at);
@@ -18,9 +15,9 @@ async function logAt(deps: TestDeps, who: Member, at: string) {
 /** Inserts a finished session through the bot and returns its id. */
 async function inserted(deps: TestDeps, who: Member, start: string, end: string, target?: Member): Promise<number> {
 	const outcome = await send(deps, slash(who, "insert", target ? { start, end, target } : { start, end }));
-	const id = /Session #(\d+) added/.exec(outcome.content ?? "")?.[1];
-	if (!id) throw new Error(`insert failed: ${outcome.content}`);
-	return Number(id);
+	if (outcome.content !== text.success) throw new Error(`insert failed: ${outcome.content}`);
+	// The confirmation is generic, so the id comes from the database: the newest row of that person.
+	return Math.max(...(await sessionsOf((target ?? who).id)).map((session) => session.id));
 }
 
 describe("command registry", () => {
@@ -37,14 +34,16 @@ describe("command registry", () => {
 });
 
 describe("/log", () => {
-	it("starts a session: defers privately, posts the card to the card channel, confirms with a link", async () => {
+	it("starts a session: defers privately, posts the card to the card channel, confirms for a moment", async () => {
 		const deps = makeDeps();
 		const john = member("John Doe");
 		const outcome = await logAt(deps, john, "2026-11-25T09:00");
 
 		const [session] = await sessionsOf(john.id);
-		expect(outcome).toMatchObject({ status: 200, type: 5, ephemeral: true });
-		expect(outcome.content).toBe(`▶️ Session #${session.id} started at 09:00. ${linkTo(deps, "message-1")}`);
+		expect(outcome).toMatchObject({ status: 200, type: 5, ephemeral: true, content: "Success.", removed: true });
+		// The confirmation is shown, stays for three seconds, and is then removed.
+		expect(deps.discord.calls.map((call) => call.op)).toEqual(["create", "original", "delete"]);
+		expect(deps.slept).toEqual([3000]);
 
 		expect(deps.discord.callsOf("create")).toMatchObject([{ channelId: deps.config.cardChannelId }]);
 		expect(cardOf(deps)).toEqual({
@@ -60,26 +59,23 @@ describe("/log", () => {
 		const deps = makeDeps();
 		const john = member("John Doe");
 		const colors: (number | undefined)[] = [];
+		const removed: boolean[] = [];
 		const step = async (at: string, command: string) => {
 			deps.setNow(at);
 			const outcome = await send(deps, slash(john, command));
 			colors.push(cardOf(deps)?.color);
-			return outcome;
+			removed.push(outcome.removed);
 		};
 
 		await step("2026-11-25T09:00", "log");
-		const breakStart = await step("2026-11-25T12:00", "break");
-		const breakEnd = await step("2026-11-25T13:00", "break");
-		const end = await step("2026-11-25T18:00", "log");
+		await step("2026-11-25T12:00", "break");
+		await step("2026-11-25T13:00", "break");
+		await step("2026-11-25T18:00", "log");
 
-		const [session] = await sessionsOf(john.id);
 		expect(colors).toEqual([CardColor.Working, CardColor.Resting, CardColor.Working, CardColor.Finished]);
+		expect(removed).toEqual([true, true, true, true]); // only the card is left behind
 		expect(deps.discord.callsOf("create")).toHaveLength(1);
 		expect(deps.discord.callsOf("edit")).toHaveLength(3);
-
-		expect(breakStart.content).toBe(`☕ Break started at 12:00 (session #${session.id}). ${linkTo(deps, "message-1")}`);
-		expect(breakEnd.content).toBe(`✅ Break ended at 13:00 after 01:00 (session #${session.id}). ${linkTo(deps, "message-1")}`);
-		expect(end.content).toBe(`⏹️ Session #${session.id} ended at 18:00. Work 08:00, rest 01:00. ${linkTo(deps, "message-1")}`);
 		expect(cardOf(deps)).toMatchObject({
 			title: "`John Doe (8.00h)`",
 			description: "`Status: Finished`\n`Work: 08:00 (09:00 - 18:00)`\n`Rest: 01:00 (12:00 - 13:00)`",
@@ -93,9 +89,8 @@ describe("/log", () => {
 		deps.setNow("2026-11-25T12:00");
 		await send(deps, slash(john, "break"));
 
-		const outcome = await logAt(deps, john, "2026-11-25T12:30");
+		await logAt(deps, john, "2026-11-25T12:30");
 		const [session] = await sessionsOf(john.id);
-		expect(outcome.content).toContain("ended at 12:30. Work 03:00, rest 00:30.");
 		expect(session.ended_at).toBe(jst("2026-11-25T12:30"));
 		expect(await breaksOf(session.id)).toEqual([{ started_at: jst("2026-11-25T12:00"), ended_at: jst("2026-11-25T12:30") }]);
 		expect(cardOf(deps)?.description).toBe("`Status: Finished`\n`Work: 03:00 (09:00 - 12:30)`\n`Rest: 00:30 (12:00 - 12:30)`");
@@ -146,12 +141,30 @@ describe("/log", () => {
 		const [session] = await sessionsOf(john.id);
 
 		expect(session).toMatchObject({ ended_at: null, message_id: null });
-		expect(outcome.content).toBe(`▶️ Session #${session.id} started at 09:00.\n${text.cardForbidden(deps.config.cardChannelId)}`);
+		expect(outcome).toMatchObject({ removed: false, content: text.cardForbidden(deps.config.cardChannelId) });
+		expect(outcome.content).toBe(
+			`Error: Saved, but cannot post in <#${deps.config.cardChannelId}>. Requires View Channel, Send Messages and Embed Links.`,
+		);
 
 		// Once the bot can post, the next change brings the card into existence.
 		deps.discord.before.create = undefined;
 		await logAt(deps, john, "2026-11-25T10:00");
 		expect(cardOf(deps)?.description).toContain("`Status: Finished`");
+	});
+
+	it("keeps the session and says so when Discord cannot be reached for the card", async () => {
+		const deps = makeDeps();
+		const john = member("John Doe");
+		deps.discord.before.create = () => {
+			throw new DiscordApiError("createMessage", 503, undefined);
+		};
+		const outcome = await logAt(deps, john, "2026-11-25T09:00");
+
+		expect(await sessionsOf(john.id)).toMatchObject([{ ended_at: null, message_id: null }]);
+		expect(outcome).toMatchObject({
+			removed: false, // an error stays
+			content: "Error: Saved, but the status message was not updated. It will update on the next change to this session.",
+		});
 	});
 
 	it("still answers when something unexpected breaks, without leaking details", async () => {
@@ -167,15 +180,27 @@ describe("/log", () => {
 		expect(outcome.content).toBe(text.unexpected);
 	});
 
-	it("does not throw when the reply itself cannot be delivered", async () => {
+	it("does not throw when the deferred reply can be neither removed nor filled in", async () => {
 		const deps = makeDeps();
 		const john = member("John Doe");
+		deps.discord.before.delete = () => {
+			throw new DiscordApiError("deleteOriginal", 500, undefined);
+		};
+
+		const worked = await logAt(deps, john, "2026-11-25T09:00"); // the confirmation stays, which is harmless
+		expect(worked).toMatchObject({ type: 5, content: "Success.", removed: false });
+		expect(await sessionsOf(john.id)).toHaveLength(1);
+
 		deps.discord.before.original = () => {
 			throw new DiscordApiError("editOriginal", 404, 10015);
 		};
-		const outcome = await logAt(deps, john, "2026-11-25T09:00");
-		expect(outcome.type).toBe(5);
-		expect(await sessionsOf(john.id)).toHaveLength(1); // the session was still recorded
+
+		const unconfirmed = await logAt(deps, john, "2026-11-25T10:00"); // the session was still ended
+		expect(unconfirmed).toMatchObject({ type: 5, content: undefined, removed: false });
+		expect(await sessionsOf(john.id)).toMatchObject([{ ended_at: jst("2026-11-25T10:00") }]);
+
+		const failed = await send(deps, slash(member("Taro"), "break")); // an error that cannot be delivered either
+		expect(failed).toMatchObject({ type: 5, content: undefined, removed: false });
 	});
 });
 
@@ -183,7 +208,7 @@ describe("/break", () => {
 	it("explains that a session is needed first, and changes nothing", async () => {
 		const deps = makeDeps();
 		const outcome = await send(deps, slash(member("John Doe"), "break"));
-		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "⚠️ You have no live session. Start one with `/log` first." });
+		expect(outcome).toMatchObject({ type: 5, ephemeral: true, removed: false, content: "Error: No live session. Start one with `/log`." });
 		expect(deps.discord.callsOf("create")).toEqual([]);
 	});
 
@@ -209,9 +234,8 @@ describe("/insert", () => {
 		const outcome = await send(deps, slash(john, "insert", { start: "2026-11-25 09:00", end: "2026-11-25 18:00" }));
 
 		const [session] = await sessionsOf(john.id);
-		expect(outcome.content).toBe(
-			`✅ Session #${session.id} added for <@${john.id}>: 2026-11-25 09:00 → 2026-11-25 18:00 (09:00). ${linkTo(deps, "message-1")}`,
-		);
+		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "Success.", removed: true });
+		expect(session).toMatchObject({ started_at: jst("2026-11-25T09:00"), ended_at: jst("2026-11-25T18:00") });
 		expect(cardOf(deps)).toEqual({
 			title: "`John Doe (9.00h)`",
 			description: "`Status: Finished`\n`Work: 09:00 (09:00 - 18:00)`\n`Rest: 00:00`",
@@ -223,8 +247,12 @@ describe("/insert", () => {
 	it("reads bare times as the most recent start and the first end after it", async () => {
 		const deps = makeDeps("2026-11-26T01:30");
 		const john = member("John Doe");
-		const outcome = await send(deps, slash(john, "insert", { start: "23:00", end: "1:00" }));
-		expect(outcome.content).toContain("2026-11-25 23:00 → 2026-11-26 01:00 (02:00)");
+		await send(deps, slash(john, "insert", { start: "23:00", end: "1:00" }));
+		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-25T23:00"), ended_at: jst("2026-11-26T01:00") }]);
+		expect(cardOf(deps)).toMatchObject({
+			description: expect.stringContaining("`Work: 02:00 (23:00 - 01:00)`"),
+			footer: { text: expect.stringContaining("2026-11-25") },
+		});
 	});
 
 	it("adds a session for someone else under their name, and records who entered it", async () => {
@@ -241,27 +269,12 @@ describe("/insert", () => {
 	});
 
 	it.each([
-		[
-			{ start: "2026-11-25 18:00", end: "2026-11-25 09:00" },
-			"⚠️ The start (2026-11-25 18:00) has to be before the end (2026-11-25 09:00).",
-		],
-		[
-			{ start: "2026-11-25 09:00", end: "2026-11-25 09:00" },
-			"⚠️ The start (2026-11-25 09:00) has to be before the end (2026-11-25 09:00).",
-		],
-		[{ start: "9:00", end: "11:00" }, "⚠️ 2026-11-26 11:00 is in the future. Sessions can only cover time that has already passed."],
-		[
-			{ start: "2026-11-27 09:00", end: "2026-11-27 10:00" },
-			"⚠️ 2026-11-27 09:00 is in the future. Sessions can only cover time that has already passed.",
-		],
-		[
-			{ start: "2026-10-25 09:00", end: "2026-11-25 18:00" },
-			"⚠️ 2026-10-25 09:00 → 2026-11-25 18:00 is longer than 24 hours. Check the dates.",
-		],
-		[
-			{ start: "yesterday", end: "18:00" },
-			"⚠️ `yesterday` is not a time I can read. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`. Times are JST.",
-		],
+		[{ start: "2026-11-25 18:00", end: "2026-11-25 09:00" }, "Error: Start (2026-11-25 18:00) must be before end (2026-11-25 09:00)."],
+		[{ start: "2026-11-25 09:00", end: "2026-11-25 09:00" }, "Error: Start (2026-11-25 09:00) must be before end (2026-11-25 09:00)."],
+		[{ start: "9:00", end: "11:00" }, "Error: 2026-11-26 11:00 is in the future."],
+		[{ start: "2026-11-27 09:00", end: "2026-11-27 10:00" }, "Error: 2026-11-27 09:00 is in the future."],
+		[{ start: "2026-10-25 09:00", end: "2026-11-25 18:00" }, "Error: 2026-10-25 09:00 → 2026-11-25 18:00 is longer than 24 hours."],
+		[{ start: "yesterday", end: "18:00" }, "Error: `yesterday` is invalid. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`."],
 	])("refuses %j", async (options, message) => {
 		const deps = makeDeps("2026-11-26T10:00");
 		const john = member("John Doe");
@@ -276,7 +289,7 @@ describe("/insert", () => {
 		const john = member("John Doe");
 		const existing = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 12:00");
 		const outcome = await send(deps, slash(john, "insert", { start: "2026-11-25 11:00", end: "2026-11-25 13:00" }));
-		expect(outcome.content).toBe(`⚠️ 2026-11-25 11:00 → 2026-11-25 13:00 overlaps session #${existing} of the same person.`);
+		expect(outcome.content).toBe(`Error: 2026-11-25 11:00 → 2026-11-25 13:00 overlaps session #${existing}.`);
 		expect(await sessionsOf(john.id)).toHaveLength(1);
 	});
 
@@ -301,8 +314,8 @@ describe("/update", () => {
 		const id = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
 
 		const outcome = await send(deps, slash(john, "update", { id, end: "19:30" }));
-		expect(outcome).toMatchObject({ type: 5, ephemeral: true });
-		expect(outcome.content).toBe(`✅ Session #${id} updated: 2026-11-25 09:00 → 2026-11-25 19:30 (10:30). ${linkTo(deps, "message-1")}`);
+		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "Success.", removed: true });
+		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-25T09:00"), ended_at: jst("2026-11-25T19:30") }]);
 		expect(deps.discord.callsOf("create")).toHaveLength(1);
 		expect(cardOf(deps)).toMatchObject({
 			title: "`John Doe (10.50h)`",
@@ -316,8 +329,8 @@ describe("/update", () => {
 		const colleague = member("Colleague");
 		const id = await inserted(deps, taro, "2026-11-25 09:00", "2026-11-25 18:00");
 
-		const outcome = await send(deps, slash(colleague, "update", { id, start: "2026-11-25 10:00" }));
-		expect(outcome.content).toContain(`Session #${id} updated: 2026-11-25 10:00 → 2026-11-25 18:00 (08:00).`);
+		await send(deps, slash(colleague, "update", { id, start: "2026-11-25 10:00" }));
+		expect(await sessionsOf(taro.id)).toMatchObject([{ started_at: jst("2026-11-25T10:00"), ended_at: jst("2026-11-25T18:00") }]);
 		expect(cardOf(deps)?.title).toBe("`Taro Yamada (8.00h)`");
 		expect(await deps.db.prepare(`SELECT updated_by FROM sessions WHERE id = ?1`).bind(id).first("updated_by")).toBe(colleague.id);
 	});
@@ -329,12 +342,13 @@ describe("/update", () => {
 		const [{ id }] = await sessionsOf(john.id);
 
 		deps.setNow("2026-11-26T10:00"); // two days later
-		const outcome = await send(deps, slash(john, "update", { id, end: "18:00" }));
-		expect(outcome.content).toContain(`Session #${id} updated: 2026-11-24 09:00 → 2026-11-24 18:00 (09:00).`);
+		await send(deps, slash(john, "update", { id, end: "18:00" }));
+		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-24T09:00"), ended_at: jst("2026-11-24T18:00") }]);
 		expect(cardOf(deps)).toMatchObject({ color: CardColor.Finished, title: "`John Doe (9.00h)`" });
 
 		// The person is free to start a new session.
-		expect((await logAt(deps, john, "2026-11-26T10:05")).content).toContain("started at 10:05");
+		await logAt(deps, john, "2026-11-26T10:05");
+		expect(await sessionsOf(john.id)).toMatchObject([{ id }, { started_at: jst("2026-11-26T10:05"), ended_at: null }]);
 	});
 
 	it("moves the start of a live session, which stays live", async () => {
@@ -345,11 +359,12 @@ describe("/update", () => {
 
 		deps.setNow("2026-11-25T11:00");
 		const outcome = await send(deps, slash(john, "update", { id, start: "9:00" }));
-		expect(outcome.content).toBe(`✅ Session #${id} updated: 2026-11-25 09:00 → still live. ${linkTo(deps, "message-1")}`);
+		expect(outcome.removed).toBe(true);
+		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-25T09:00"), ended_at: null }]);
 		expect(cardOf(deps)?.description).toBe("`Status: Working`\n`Work: 02:00 (09:00 - )`\n`Rest: 00:00`");
 	});
 
-	it("says what happened to breaks that no longer fit", async () => {
+	it("removes or shortens breaks that no longer fit, and the card shows what is left", async () => {
 		const deps = makeDeps();
 		const john = member("John Doe");
 		await logAt(deps, john, "2026-11-25T09:00");
@@ -361,15 +376,16 @@ describe("/update", () => {
 		const [{ id }] = await sessionsOf(john.id);
 
 		const outcome = await send(deps, slash(john, "update", { id, start: "10:15", end: "15:00" }));
-		expect(outcome.content).toContain("(04:30). 1 break removed, 1 break shortened to fit the new times.");
+		expect(outcome.removed).toBe(true);
+		expect(await breaksOf(id)).toEqual([{ started_at: jst("2026-11-25T10:15"), ended_at: jst("2026-11-25T10:30") }]);
 		expect(cardOf(deps)?.description).toBe("`Status: Finished`\n`Work: 04:30 (10:15 - 15:00)`\n`Rest: 00:15 (10:15 - 10:30)`");
 	});
 
 	it.each([
 		[{}, text.nothingToUpdate],
-		[{ end: "25:00" }, "⚠️ `25:00` is not a time I can read. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`. Times are JST."],
-		[{ start: "2026-11-25 19:00" }, "⚠️ The start (2026-11-25 19:00) has to be before the end (2026-11-25 18:00)."],
-		[{ end: "2026-11-27 09:00" }, "⚠️ 2026-11-27 09:00 is in the future. Sessions can only cover time that has already passed."],
+		[{ end: "25:00" }, "Error: `25:00` is invalid. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`."],
+		[{ start: "2026-11-25 19:00" }, "Error: Start (2026-11-25 19:00) must be before end (2026-11-25 18:00)."],
+		[{ end: "2026-11-27 09:00" }, "Error: 2026-11-27 09:00 is in the future."],
 	])("refuses %j and leaves the session alone", async (options, message) => {
 		const deps = makeDeps("2026-11-26T10:00");
 		const john = member("John Doe");
@@ -388,10 +404,10 @@ describe("/update", () => {
 		const afternoon = await inserted(deps, john, "2026-11-25 13:00", "2026-11-25 18:00");
 
 		const overlap = await send(deps, slash(john, "update", { id: afternoon, start: "11:00" }));
-		expect(overlap.content).toBe(`⚠️ 2026-11-25 11:00 → 2026-11-25 18:00 overlaps session #${morning} of the same person.`);
+		expect(overlap.content).toBe(`Error: 2026-11-25 11:00 → 2026-11-25 18:00 overlaps session #${morning}.`);
 
 		const missing = await send(deps, slash(john, "update", { id: 2_000_000_000, start: "11:00" }));
-		expect(missing.content).toBe("⚠️ There is no session #2000000000.");
+		expect(missing.content).toBe("Error: Session #2000000000 not found.");
 	});
 });
 
@@ -403,10 +419,7 @@ describe("/delete", () => {
 		const gone = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
 
 		const outcome = await send(deps, slash(john, "delete", { id: gone }));
-		expect(outcome).toMatchObject({ type: 5, ephemeral: true });
-		expect(outcome.content).toBe(
-			`🗑️ Session #${gone} of <@${john.id}> deleted (2026-11-25 09:00 → 2026-11-25 18:00). ${linkTo(deps, "message-2")}`,
-		);
+		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "Success.", removed: true });
 		expect(deps.discord.messages.size).toBe(2); // nothing was removed from the channel
 		expect(cardOf(deps, "message-2")).toMatchObject({
 			title: "`John Doe (3.00h)`",
@@ -425,8 +438,8 @@ describe("/delete", () => {
 		const id = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
 		await send(deps, slash(john, "delete", { id }));
 
-		expect((await send(deps, slash(john, "delete", { id }))).content).toBe(`⚠️ There is no session #${id}.`);
-		expect((await send(deps, slash(john, "update", { id, end: "19:00" }))).content).toBe(`⚠️ There is no session #${id}.`);
+		expect((await send(deps, slash(john, "delete", { id }))).content).toBe(`Error: Session #${id} not found.`);
+		expect((await send(deps, slash(john, "update", { id, end: "19:00" }))).content).toBe(`Error: Session #${id} not found.`);
 	});
 
 	it("deleting a live session ends it, so /log starts a new one", async () => {
@@ -441,7 +454,8 @@ describe("/delete", () => {
 		expect(cardOf(deps)).toMatchObject({ description: expect.stringContaining("`Status: Deleted`"), color: CardColor.Deleted });
 
 		const next = await logAt(deps, john, "2026-11-25T09:40");
-		expect(next.content).toContain("started at 09:40");
+		expect(next.removed).toBe(true);
+		expect(await sessionsOf(john.id)).toMatchObject([{ id }, { started_at: jst("2026-11-25T09:40"), ended_at: null }]);
 		expect(deps.discord.callsOf("create")).toHaveLength(2);
 	});
 });
@@ -504,7 +518,7 @@ describe("/summary", () => {
 	});
 
 	it.each([
-		[{ date: "2026-13" }, "⚠️ `2026-13` is not a date I can read. Use `YYYY`, `YYYY-MM` or `YYYY-MM-DD`."],
+		[{ date: "2026-13" }, "Error: `2026-13` is invalid. Use `YYYY`, `YYYY-MM` or `YYYY-MM-DD`."],
 		[{ target: "everyone" }, text.badTarget],
 		[{ target: "<@&123456789012345678>" }, text.badTarget], // a role, not a person
 	])("refuses %j", async (options, message) => {

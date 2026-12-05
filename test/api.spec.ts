@@ -20,7 +20,7 @@ function client(...responses: (() => Response)[]) {
 				url,
 				method: init.method ?? "GET",
 				headers: init.headers as Record<string, string>,
-				body: JSON.parse(init.body as string),
+				body: init.body == null ? undefined : JSON.parse(init.body as string),
 				signal: init.signal,
 			});
 			const next = responses.shift();
@@ -77,6 +77,19 @@ describe("Discord client", () => {
 		expect(sent[0].headers.Authorization).toBeUndefined();
 	});
 
+	it("removes a reply through the interaction webhook, sending no body and no bot token", async () => {
+		const { api, sent } = client(() => new Response(null, { status: 204 }));
+		await api.deleteOriginal("app", "interaction-token");
+		expect(sent).toHaveLength(1);
+		expect(sent[0]).toMatchObject({
+			url: "https://discord.com/api/v10/webhooks/app/interaction-token/messages/@original",
+			method: "DELETE",
+			body: undefined,
+		});
+		expect(sent[0].headers.Authorization).toBeUndefined();
+		expect(sent[0].headers["Content-Type"]).toBeUndefined();
+	});
+
 	it("waits out a short rate limit once, then succeeds", async () => {
 		const { api, sent, slept } = client(fail(429, { retry_after: 0.5 }), ok());
 		await api.editMessage("c1", "m1", { embeds: [embed] });
@@ -116,6 +129,20 @@ describe("Discord client", () => {
 		await api.editOriginal("app", "interaction-token", { content: "done" });
 		expect(sent).toHaveLength(3);
 		expect(slept).toEqual([300, 300]);
+	});
+
+	it("treats a reply that is already gone as removed, and reports any other failure of a removal", async () => {
+		const gone = client(fail(404, { code: 10008, message: "Unknown Message" }));
+		await gone.api.deleteOriginal("app", "interaction-token");
+		expect(gone.sent).toHaveLength(1);
+		expect(gone.slept).toEqual([]);
+
+		const expired = client(fail(401, { code: 50027, message: "Invalid Webhook Token" }));
+		await expect(expired.api.deleteOriginal("app", "interaction-token")).rejects.toMatchObject({
+			operation: "deleteOriginal",
+			status: 401,
+			code: 50027,
+		});
 	});
 
 	it("stops retrying a reply edit that keeps failing, and never puts the token in the error", async () => {

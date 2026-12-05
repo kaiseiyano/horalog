@@ -1,5 +1,5 @@
 import type { APIEmbed } from "discord-api-types/v10";
-import type { SyncOutcome } from "../card";
+import { syncCard } from "../card";
 import type { Deps } from "../deps";
 import { parseMentions, stringOption, type CommandInteraction, type Person } from "../discord/interaction";
 import { UserError } from "../errors";
@@ -8,32 +8,37 @@ import { DAY, fmtDateTime } from "../time";
 
 export interface CommandContext {
 	interaction: CommandInteraction;
-	/** The person who ran the command. */
-	actor: Person;
+	actor: Person; /** The person who ran the command. */
 }
 
-/** What a command answers with. Always shown only to the person who ran it. */
+/** What the bot answers with: a confirmation, an error, or the result of /summary and /list. Always shown only to the person who ran it. */
 export interface Reply {
 	content?: string;
 	embeds?: APIEmbed[];
 }
 
-export interface Command {
+/** Throws UserError for anything the person should be told. */
+type Run<Result> = (deps: Deps, ctx: CommandContext) => Promise<Result>;
+
+export type Command =
 	/**
 	 * Commands that change data defer: Discord gets an immediate "thinking" reply and the work runs
-	 * after it, so a slow moment never makes someone retry a toggle. Read-only commands answer inline.
+	 * after it, so a slow moment never makes someone retry a toggle. When they work, that reply becomes
+	 * a generic confirmation that is removed after a few seconds; the session card shows the result.
 	 */
-	defer: boolean;
-	/** Throws UserError for anything the person should be told. */
-	run(deps: Deps, ctx: CommandContext): Promise<Reply>;
-}
+	| { defer: true; run: Run<void> }
+	/** Read-only commands answer inline, and the reply is the answer. */
+	| { defer: false; run: Run<Reply> };
 
-/** A confirmation, followed by a jump link to the card or by why the card could not follow. */
-export function confirmation(deps: Deps, message: string, card: SyncOutcome): Reply {
-	const lines = [card.link ? `${message} ${card.link}` : message];
-	if (card.status === "failed") lines.push(text.cardFailed);
-	if (card.status === "forbidden") lines.push(text.cardForbidden(deps.config.cardChannelId));
-	return { content: lines.join("\n") };
+/**
+ * Brings a session's card up to date after a change. The confirmation is generic and the card is
+ * where the result shows, so a change that was saved but did not reach the card is reported as an error.
+ */
+export async function updateCard(deps: Deps, sessionId: number): Promise<void> {
+	const status = await syncCard(deps, sessionId);
+
+	if (status === "failed") throw new UserError(text.cardFailed);
+	if (status === "forbidden") throw new UserError(text.cardForbidden(deps.config.cardChannelId));
 }
 
 /** Rules every hand-entered time range must meet. `end` is null for a session that stays live. */

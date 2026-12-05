@@ -20,6 +20,7 @@ export default {
 			db: env.DB,
 			discord: createDiscordApi({ botToken: env.DISCORD_BOT_TOKEN }),
 			now: () => Math.floor(Date.now() / 1000),
+			sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 			config: { guildId: env.DISCORD_GUILD_ID, cardChannelId: env.CARD_CHANNEL_ID },
 		};
 

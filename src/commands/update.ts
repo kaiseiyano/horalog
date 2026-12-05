@@ -1,10 +1,9 @@
-import { syncCard, workAndRest } from "../card";
 import { integerOption, stringOption } from "../discord/interaction";
 import { UserError } from "../errors";
 import { getSession, updateSession, upsertUser } from "../repo";
 import { text } from "../text";
-import { firstAfter, floorMin, fmtDateTime, fmtDuration, nearestTo, parseTimeInput } from "../time";
-import { audit, confirmation, validateRange, type Command } from "./shared";
+import { firstAfter, floorMin, fmtDateTime, nearestTo, parseTimeInput } from "../time";
+import { audit, updateCard, validateRange, type Command } from "./shared";
 
 /** /update: change a session's start and/or end. Giving an end to a live session finishes it. */
 export const update: Command = {
@@ -48,11 +47,8 @@ export const update: Command = {
 				to: { start, end },
 			});
 
-			const card = await syncCard(deps, id);
-			const work = card.record ? workAndRest(card.record, now).work : (end ?? now) - start;
-			const updated = text.updated(id, fmtDateTime(start), end === null ? null : fmtDateTime(end), fmtDuration(work));
-			const adjusted = text.breaksAdjusted(result.removedBreaks, result.shortenedBreaks);
-			return confirmation(deps, adjusted ? `${updated} ${adjusted}` : updated, card);
+			await updateCard(deps, id);
+			return;
 		}
 		throw new UserError(text.changedMeanwhile(id));
 	},

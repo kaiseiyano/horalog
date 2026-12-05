@@ -63,14 +63,6 @@ export type SyncStatus =
 	/** The bot cannot see or post in the card channel. */
 	| "forbidden";
 
-export interface SyncOutcome {
-	status: SyncStatus;
-	/** Jump link to the card, when it exists. */
-	link?: string;
-	/** The session as last read, so callers can describe it without querying again. */
-	record?: CardRecord;
-}
-
 const MAX_SYNC_ROUNDS = 4;
 
 /**
@@ -80,34 +72,30 @@ const MAX_SYNC_ROUNDS = 4;
  * their edits in any order. So after every write this checks the session's `rev` again and goes round
  * once more if it moved: the last writer always ends up having written the latest state.
  */
-export async function syncCard(deps: Deps, sessionId: number): Promise<SyncOutcome> {
-	let link: string | undefined;
-	let record: CardRecord | undefined;
+export async function syncCard(deps: Deps, sessionId: number): Promise<SyncStatus> {
 	try {
 		for (let round = 0; round < MAX_SYNC_ROUNDS; round++) {
 			const raw = deps.now();
-			record = (await loadCardRecord(deps.db, sessionId)) ?? undefined;
-			if (!record) return { status: "failed" };
+			const record = await loadCardRecord(deps.db, sessionId);
+			if (!record) return "failed";
 			const { session } = record;
 			const embed = renderCard(record, floorMin(raw));
 
 			if (session.message_id !== null && session.channel_id !== null) {
-				link = messageLink(deps.config.guildId, session.channel_id, session.message_id);
 				try {
 					await deps.discord.editMessage(session.channel_id, session.message_id, { embeds: [embed] });
 				} catch (error) {
 					if (error instanceof DiscordApiError && error.code === DiscordErrorCode.UnknownMessage) {
 						// Someone deleted the message by hand. Forget it and post a replacement on the next round.
 						await forgetCardMessage(deps.db, sessionId, session.message_id);
-						link = undefined;
 						continue;
 					}
 					throw error;
 				}
 			} else {
 				// A session deleted before its card was ever posted needs no card.
-				if (session.deleted_at !== null) return { status: "synced", record };
-				if (!(await claimCard(deps.db, sessionId, raw))) return { status: "pending", record };
+				if (session.deleted_at !== null) return "synced";
+				if (!(await claimCard(deps.db, sessionId, raw))) return "pending";
 				let posted;
 				try {
 					posted = await deps.discord.createMessage(deps.config.cardChannelId, { embeds: [embed] });
@@ -116,13 +104,12 @@ export async function syncCard(deps: Deps, sessionId: number): Promise<SyncOutco
 					throw error;
 				}
 				await saveCardMessage(deps.db, sessionId, posted.channel_id, posted.id);
-				link = messageLink(deps.config.guildId, posted.channel_id, posted.id);
 			}
 
-			if ((await getRev(deps.db, sessionId)) === session.rev) return { status: "synced", link, record };
+			if ((await getRev(deps.db, sessionId)) === session.rev) return "synced";
 		}
 		// Still changing after several rounds; whoever is changing it is syncing too.
-		return { status: "pending", link, record };
+		return "pending";
 	} catch (error) {
 		console.error(`card sync failed for session ${sessionId}:`, error);
 		const forbidden =
@@ -130,10 +117,6 @@ export async function syncCard(deps: Deps, sessionId: number): Promise<SyncOutco
 			(error.code === DiscordErrorCode.UnknownChannel ||
 				error.code === DiscordErrorCode.MissingAccess ||
 				error.code === DiscordErrorCode.MissingPermissions);
-		return { status: forbidden ? "forbidden" : "failed", link, record };
+		return forbidden ? "forbidden" : "failed";
 	}
-}
-
-function messageLink(guildId: string, channelId: string, messageId: string): string {
-	return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
 }

@@ -26,7 +26,7 @@ export interface PostedMessage {
 	channel_id: string;
 }
 
-/** The three Discord calls the bot makes. Tests replace this with a recording fake. */
+/** The four Discord calls the bot makes. Tests replace this with a recording fake. */
 export interface DiscordApi {
 	/** Posts a message as the bot. */
 	createMessage(channelId: string, body: MessageBody): Promise<PostedMessage>;
@@ -34,6 +34,8 @@ export interface DiscordApi {
 	editMessage(channelId: string, messageId: string, body: MessageBody): Promise<void>;
 	/** Fills in the deferred reply to an interaction. Only valid for 15 minutes after the interaction. */
 	editOriginal(applicationId: string, interactionToken: string, body: MessageBody): Promise<void>;
+	/** Removes the reply to an interaction, leaving nothing behind. Same 15 minutes. A reply that is already gone is fine. */
+	deleteOriginal(applicationId: string, interactionToken: string): Promise<void>;
 }
 
 export class DiscordApiError extends Error {
@@ -62,14 +64,20 @@ export function createDiscordApi(options: DiscordApiOptions): DiscordApi {
 	const doFetch: FetchLike = options.fetch ?? ((url, init) => fetch(url, init));
 	const sleep = options.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
-	async function request(operation: string, method: string, path: string, body: MessageBody, useBotToken: boolean): Promise<Response> {
+	async function request(
+		operation: string,
+		method: string,
+		path: string,
+		body: MessageBody | undefined,
+		useBotToken: boolean,
+	): Promise<Response> {
 		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
 			"User-Agent": "DiscordBot (https://developers.cloudflare.com/workers/, 1.0.0)",
 		};
 		if (useBotToken) headers.Authorization = `Bot ${options.botToken}`;
+		if (body !== undefined) headers["Content-Type"] = "application/json";
 		// Nothing this bot sends should ever ping anyone.
-		const payload = JSON.stringify({ ...body, allowed_mentions: { parse: [] } });
+		const payload = body === undefined ? undefined : JSON.stringify({ ...body, allowed_mentions: { parse: [] } });
 
 		for (let attempt = 0; ; attempt++) {
 			const response = await doFetch(`${API_BASE}${path}`, {
@@ -92,6 +100,9 @@ export function createDiscordApi(options: DiscordApiOptions): DiscordApi {
 		}
 	}
 
+	const originalPath = (applicationId: string, interactionToken: string): string =>
+		`/webhooks/${applicationId}/${interactionToken}/messages/@original`;
+
 	return {
 		async createMessage(channelId, body) {
 			const response = await request("createMessage", "POST", `/channels/${channelId}/messages`, body, true);
@@ -104,7 +115,7 @@ export function createDiscordApi(options: DiscordApiOptions): DiscordApi {
 		},
 
 		async editOriginal(applicationId, interactionToken, body) {
-			const path = `/webhooks/${applicationId}/${interactionToken}/messages/@original`;
+			const path = originalPath(applicationId, interactionToken);
 			for (let attempt = 0; ; attempt++) {
 				try {
 					await request("editOriginal", "PATCH", path, body, false);
@@ -114,6 +125,15 @@ export function createDiscordApi(options: DiscordApiOptions): DiscordApi {
 					if (!notReadyYet) throw error;
 					await sleep(ORIGINAL_NOT_READY_DELAY_MS);
 				}
+			}
+		},
+
+		async deleteOriginal(applicationId, interactionToken) {
+			try {
+				await request("deleteOriginal", "DELETE", originalPath(applicationId, interactionToken), undefined, false);
+			} catch (error) {
+				// The reply is only removed after it was edited, so a 404 means it is already gone.
+				if (!(error instanceof DiscordApiError && error.status === 404)) throw error;
 			}
 		},
 	};

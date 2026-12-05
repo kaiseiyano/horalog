@@ -81,19 +81,31 @@ describe("worker", () => {
 		expect(response.status).toBe(400);
 	});
 
-	it("handles /log end to end: defers, records the session, posts the card, then fills in the reply", async () => {
+	/** Stands in for Discord's API and records what the Worker sends to it. */
+	function recordOutbound() {
 		const outbound: { url: string; method: string; authorization: string | null; body: any }[] = [];
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 			const request = new Request(input as RequestInfo, init);
+			const sent = await request.text();
 			outbound.push({
 				url: request.url,
 				method: request.method,
 				authorization: request.headers.get("Authorization"),
-				body: await request.json(),
+				body: sent === "" ? null : JSON.parse(sent),
 			});
+			if (request.method === "DELETE") return new Response(null, { status: 204 });
 			return request.method === "POST" ? Response.json({ id: "555", channel_id: env.CARD_CHANNEL_ID }) : Response.json({});
 		});
+		return outbound;
+	}
 
+	it("handles /log end to end: defers, records the session, posts the card, confirms, then removes the confirmation", async () => {
+		const outbound = recordOutbound();
+		// The confirmation stays for three seconds before it is removed. Only that wait is cut short here.
+		const realSetTimeout = setTimeout;
+		const timer = vi
+			.spyOn(globalThis, "setTimeout")
+			.mockImplementation(((done: () => void, ms?: number) => realSetTimeout(done, ms === 3000 ? 0 : ms)) as typeof setTimeout);
 		const john = member("John Doe");
 		const response = await call(await signed(slash(john, "log")));
 
@@ -106,18 +118,30 @@ describe("worker", () => {
 		expect(outbound.map((call) => `${call.method} ${call.url}`)).toEqual([
 			`POST https://discord.com/api/v10/channels/${env.CARD_CHANNEL_ID}/messages`,
 			"PATCH https://discord.com/api/v10/webhooks/app-1/interaction-token/messages/@original",
+			"DELETE https://discord.com/api/v10/webhooks/app-1/interaction-token/messages/@original",
 		]);
-		const [card, reply] = outbound;
+		const [card, confirmation, removal] = outbound;
 		expect(card.authorization).toBe(`Bot ${env.DISCORD_BOT_TOKEN}`);
 		expect(card.body.embeds[0].title).toBe("`John Doe (0.00h)`");
 		expect(card.body.embeds[0].description).toContain("`Status: Working`");
 		expect(card.body.allowed_mentions).toEqual({ parse: [] });
-		expect(reply.authorization).toBeNull();
-		expect(reply.body.content).toMatch(
-			new RegExp(
-				`^▶️ Session #${session.id} started at \\d\\d:\\d\\d\\. https://discord\\.com/channels/${env.DISCORD_GUILD_ID}/${env.CARD_CHANNEL_ID}/555$`,
-			),
-		);
+		expect(confirmation.authorization).toBeNull();
+		expect(confirmation.body).toEqual({ content: "Success.", allowed_mentions: { parse: [] } });
+		expect(timer).toHaveBeenCalledWith(expect.any(Function), 3000);
+		expect(removal.authorization).toBeNull();
+		expect(removal.body).toBeNull();
+	});
+
+	it("handles a failing /break end to end: defers, then fills the reply in with the error", async () => {
+		const outbound = recordOutbound();
+		const response = await call(await signed(slash(member("John Doe"), "break")));
+
+		expect(await response.json()).toEqual({ type: 5, data: { flags: 64 } });
+		expect(outbound.map((call) => `${call.method} ${call.url}`)).toEqual([
+			"PATCH https://discord.com/api/v10/webhooks/app-1/interaction-token/messages/@original",
+		]);
+		expect(outbound[0].authorization).toBeNull();
+		expect(outbound[0].body).toEqual({ content: "Error: No live session. Start one with `/log`.", allowed_mentions: { parse: [] } });
 	});
 
 	it("answers /summary inline without calling Discord", async () => {
