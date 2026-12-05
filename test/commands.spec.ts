@@ -40,7 +40,13 @@ describe("/log", () => {
 		const outcome = await logAt(deps, john, "2026-11-25T09:00");
 
 		const [session] = await sessionsOf(john.id);
-		expect(outcome).toMatchObject({ status: 200, type: 5, ephemeral: true, content: "Success.", removed: true });
+		expect(outcome).toMatchObject({
+			status: 200,
+			type: 5,
+			ephemeral: true,
+			content: "> **Success** | Ran command request.",
+			removed: true,
+		});
 		// The confirmation is shown, stays for three seconds, and is then removed.
 		expect(deps.discord.calls.map((call) => call.op)).toEqual(["create", "original", "delete"]);
 		expect(deps.slept).toEqual([3000]);
@@ -143,7 +149,7 @@ describe("/log", () => {
 		expect(session).toMatchObject({ ended_at: null, message_id: null });
 		expect(outcome).toMatchObject({ removed: false, content: text.cardForbidden(deps.config.cardChannelId) });
 		expect(outcome.content).toBe(
-			`Error: Saved, but cannot post in <#${deps.config.cardChannelId}>. Requires View Channel, Send Messages and Embed Links.`,
+			`> **Error** | Saved, but cannot post in <#${deps.config.cardChannelId}>. Requires View Channel, Send Messages and Embed Links.`,
 		);
 
 		// Once the bot can post, the next change brings the card into existence.
@@ -163,7 +169,7 @@ describe("/log", () => {
 		expect(await sessionsOf(john.id)).toMatchObject([{ ended_at: null, message_id: null }]);
 		expect(outcome).toMatchObject({
 			removed: false, // an error stays
-			content: "Error: Saved, but the status message was not updated. It will update on the next change to this session.",
+			content: "> **Error** | Saved, but the status message was not updated. It will update on the next change to this session.",
 		});
 	});
 
@@ -188,7 +194,7 @@ describe("/log", () => {
 		};
 
 		const worked = await logAt(deps, john, "2026-11-25T09:00"); // the confirmation stays, which is harmless
-		expect(worked).toMatchObject({ type: 5, content: "Success.", removed: false });
+		expect(worked).toMatchObject({ type: 5, content: "> **Success** | Ran command request.", removed: false });
 		expect(await sessionsOf(john.id)).toHaveLength(1);
 
 		deps.discord.before.original = () => {
@@ -208,7 +214,12 @@ describe("/break", () => {
 	it("explains that a session is needed first, and changes nothing", async () => {
 		const deps = makeDeps();
 		const outcome = await send(deps, slash(member("John Doe"), "break"));
-		expect(outcome).toMatchObject({ type: 5, ephemeral: true, removed: false, content: "Error: No live session. Start one with `/log`." });
+		expect(outcome).toMatchObject({
+			type: 5,
+			ephemeral: true,
+			removed: false,
+			content: "> **Error** | No live session. Start one with `/log`.",
+		});
 		expect(deps.discord.callsOf("create")).toEqual([]);
 	});
 
@@ -234,7 +245,7 @@ describe("/insert", () => {
 		const outcome = await send(deps, slash(john, "insert", { start: "2026-11-25 09:00", end: "2026-11-25 18:00" }));
 
 		const [session] = await sessionsOf(john.id);
-		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "Success.", removed: true });
+		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "> **Success** | Ran command request.", removed: true });
 		expect(session).toMatchObject({ started_at: jst("2026-11-25T09:00"), ended_at: jst("2026-11-25T18:00") });
 		expect(cardOf(deps)).toEqual({
 			title: "`John Doe (9.00h)`",
@@ -269,12 +280,18 @@ describe("/insert", () => {
 	});
 
 	it.each([
-		[{ start: "2026-11-25 18:00", end: "2026-11-25 09:00" }, "Error: Start (2026-11-25 18:00) must be before end (2026-11-25 09:00)."],
-		[{ start: "2026-11-25 09:00", end: "2026-11-25 09:00" }, "Error: Start (2026-11-25 09:00) must be before end (2026-11-25 09:00)."],
-		[{ start: "9:00", end: "11:00" }, "Error: 2026-11-26 11:00 is in the future."],
-		[{ start: "2026-11-27 09:00", end: "2026-11-27 10:00" }, "Error: 2026-11-27 09:00 is in the future."],
-		[{ start: "2026-10-25 09:00", end: "2026-11-25 18:00" }, "Error: 2026-10-25 09:00 → 2026-11-25 18:00 is longer than 24 hours."],
-		[{ start: "yesterday", end: "18:00" }, "Error: `yesterday` is invalid. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`."],
+		[
+			{ start: "2026-11-25 18:00", end: "2026-11-25 09:00" },
+			"> **Error** | Start (2026-11-25 18:00) must be before end (2026-11-25 09:00).",
+		],
+		[
+			{ start: "2026-11-25 09:00", end: "2026-11-25 09:00" },
+			"> **Error** | Start (2026-11-25 09:00) must be before end (2026-11-25 09:00).",
+		],
+		[{ start: "9:00", end: "11:00" }, "> **Error** | 2026-11-26 11:00 is in the future."],
+		[{ start: "2026-11-27 09:00", end: "2026-11-27 10:00" }, "> **Error** | 2026-11-27 09:00 is in the future."],
+		[{ start: "2026-10-25 09:00", end: "2026-11-25 18:00" }, "> **Error** | 2026-10-25 09:00 → 2026-11-25 18:00 is longer than 24 hours."],
+		[{ start: "yesterday", end: "18:00" }, "> **Error** | `yesterday` is invalid. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`."],
 	])("refuses %j", async (options, message) => {
 		const deps = makeDeps("2026-11-26T10:00");
 		const john = member("John Doe");
@@ -289,7 +306,7 @@ describe("/insert", () => {
 		const john = member("John Doe");
 		const existing = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 12:00");
 		const outcome = await send(deps, slash(john, "insert", { start: "2026-11-25 11:00", end: "2026-11-25 13:00" }));
-		expect(outcome.content).toBe(`Error: 2026-11-25 11:00 → 2026-11-25 13:00 overlaps session #${existing}.`);
+		expect(outcome.content).toBe(`> **Error** | 2026-11-25 11:00 → 2026-11-25 13:00 overlaps session #${existing}.`);
 		expect(await sessionsOf(john.id)).toHaveLength(1);
 	});
 
@@ -314,7 +331,7 @@ describe("/update", () => {
 		const id = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
 
 		const outcome = await send(deps, slash(john, "update", { id, end: "19:30" }));
-		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "Success.", removed: true });
+		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "> **Success** | Ran command request.", removed: true });
 		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-25T09:00"), ended_at: jst("2026-11-25T19:30") }]);
 		expect(deps.discord.callsOf("create")).toHaveLength(1);
 		expect(cardOf(deps)).toMatchObject({
@@ -383,9 +400,9 @@ describe("/update", () => {
 
 	it.each([
 		[{}, text.nothingToUpdate],
-		[{ end: "25:00" }, "Error: `25:00` is invalid. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`."],
-		[{ start: "2026-11-25 19:00" }, "Error: Start (2026-11-25 19:00) must be before end (2026-11-25 18:00)."],
-		[{ end: "2026-11-27 09:00" }, "Error: 2026-11-27 09:00 is in the future."],
+		[{ end: "25:00" }, "> **Error** | `25:00` is invalid. Use `YYYY-MM-DD HH:mm`, or just `HH:mm`."],
+		[{ start: "2026-11-25 19:00" }, "> **Error** | Start (2026-11-25 19:00) must be before end (2026-11-25 18:00)."],
+		[{ end: "2026-11-27 09:00" }, "> **Error** | 2026-11-27 09:00 is in the future."],
 	])("refuses %j and leaves the session alone", async (options, message) => {
 		const deps = makeDeps("2026-11-26T10:00");
 		const john = member("John Doe");
@@ -404,10 +421,10 @@ describe("/update", () => {
 		const afternoon = await inserted(deps, john, "2026-11-25 13:00", "2026-11-25 18:00");
 
 		const overlap = await send(deps, slash(john, "update", { id: afternoon, start: "11:00" }));
-		expect(overlap.content).toBe(`Error: 2026-11-25 11:00 → 2026-11-25 18:00 overlaps session #${morning}.`);
+		expect(overlap.content).toBe(`> **Error** | 2026-11-25 11:00 → 2026-11-25 18:00 overlaps session #${morning}.`);
 
 		const missing = await send(deps, slash(john, "update", { id: 2_000_000_000, start: "11:00" }));
-		expect(missing.content).toBe("Error: Session #2000000000 not found.");
+		expect(missing.content).toBe("> **Error** | Session #2000000000 not found.");
 	});
 });
 
@@ -419,7 +436,7 @@ describe("/delete", () => {
 		const gone = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
 
 		const outcome = await send(deps, slash(john, "delete", { id: gone }));
-		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "Success.", removed: true });
+		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "> **Success** | Ran command request.", removed: true });
 		expect(deps.discord.messages.size).toBe(2); // nothing was removed from the channel
 		expect(cardOf(deps, "message-2")).toMatchObject({
 			title: "`John Doe (3.00h)`",
@@ -438,8 +455,8 @@ describe("/delete", () => {
 		const id = await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 18:00");
 		await send(deps, slash(john, "delete", { id }));
 
-		expect((await send(deps, slash(john, "delete", { id }))).content).toBe(`Error: Session #${id} not found.`);
-		expect((await send(deps, slash(john, "update", { id, end: "19:00" }))).content).toBe(`Error: Session #${id} not found.`);
+		expect((await send(deps, slash(john, "delete", { id }))).content).toBe(`> **Error** | Session #${id} not found.`);
+		expect((await send(deps, slash(john, "update", { id, end: "19:00" }))).content).toBe(`> **Error** | Session #${id} not found.`);
 	});
 
 	it("deleting a live session ends it, so /log starts a new one", async () => {
@@ -518,7 +535,7 @@ describe("/summary", () => {
 	});
 
 	it.each([
-		[{ date: "2026-13" }, "Error: `2026-13` is invalid. Use `YYYY`, `YYYY-MM` or `YYYY-MM-DD`."],
+		[{ date: "2026-13" }, "> **Error** | `2026-13` is invalid. Use `YYYY`, `YYYY-MM` or `YYYY-MM-DD`."],
 		[{ target: "everyone" }, text.badTarget],
 		[{ target: "<@&123456789012345678>" }, text.badTarget], // a role, not a person
 	])("refuses %j", async (options, message) => {
@@ -621,6 +638,6 @@ describe("routing", () => {
 
 	it("answers an unknown command instead of timing out", async () => {
 		const deps = makeDeps();
-		expect((await send(deps, slash(member("John Doe"), "dance"))).content).toBe("Error: Unknown command `/dance`.");
+		expect((await send(deps, slash(member("John Doe"), "dance"))).content).toBe("> **Error** | Unknown command `/dance`.");
 	});
 });

@@ -126,7 +126,7 @@ describe("worker", () => {
 		expect(card.body.embeds[0].description).toContain("`Status: Working`");
 		expect(card.body.allowed_mentions).toEqual({ parse: [] });
 		expect(confirmation.authorization).toBeNull();
-		expect(confirmation.body).toEqual({ content: "Success.", allowed_mentions: { parse: [] } });
+		expect(confirmation.body).toEqual({ content: "> **Success** | Ran command request.", allowed_mentions: { parse: [] } });
 		expect(timer).toHaveBeenCalledWith(expect.any(Function), 3000);
 		expect(removal.authorization).toBeNull();
 		expect(removal.body).toBeNull();
@@ -141,7 +141,7 @@ describe("worker", () => {
 			"PATCH https://discord.com/api/v10/webhooks/app-1/interaction-token/messages/@original",
 		]);
 		expect(outbound[0].authorization).toBeNull();
-		expect(outbound[0].body).toEqual({ content: "Error: No live session. Start one with `/log`.", allowed_mentions: { parse: [] } });
+		expect(outbound[0].body).toEqual({ content: "> **Error** | No live session. Start one with `/log`.", allowed_mentions: { parse: [] } });
 	});
 
 	it("answers /summary inline without calling Discord", async () => {
