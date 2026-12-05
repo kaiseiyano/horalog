@@ -7,7 +7,7 @@ import { UserError } from "./errors";
 import { text } from "./text";
 
 /** How long the confirmation of a successful command stays before it is removed. */
-const SUCCESS_VISIBLE_MS = 2000;
+const SUCCESS_VISIBLE_MS = 2200;
 
 /** An immediate reply only the person who ran the command can see. */
 const ephemeral = (reply: Reply): Response =>
