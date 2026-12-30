@@ -1,7 +1,7 @@
 import { breakCommand } from "./break";
 import { deleteCommand } from "./delete";
 import { insert } from "./insert";
-import { list } from "./list";
+// import { list } from "./list";
 import { log } from "./log";
 import type { Command } from "./shared";
 import { summary } from "./summary";
@@ -12,7 +12,7 @@ export const commands: Record<string, Command> = {
 	log,
 	break: breakCommand,
 	summary,
-	list,
+	// list,
 	insert,
 	update,
 	delete: deleteCommand,
