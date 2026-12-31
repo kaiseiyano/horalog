@@ -4,9 +4,10 @@ import { floorMin, parseRange } from "../time";
 import { renderSummary } from "../views";
 import { resolveTargets, type Command } from "./shared";
 
-/** /summary: hours worked per person in a period. */
+/** /summary: hours worked per person in a period, posted in the channel it was run in. */
 export const summary: Command = {
 	defer: false,
+	public: true,
 	async run(deps, ctx) {
 		const now = floorMin(deps.now());
 		const range = parseRange(stringOption(ctx.interaction, "date"), now);

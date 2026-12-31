@@ -10,6 +10,7 @@ const LIST_LIMIT = 100;
 /** /list: the sessions in a period, with the ids that /update and /delete take. */
 export const list: Command = {
 	defer: false,
+	public: false,
 	async run(deps, ctx) {
 		const now = floorMin(deps.now());
 		const range = parseRange(stringOption(ctx.interaction, "date"), now);

@@ -459,7 +459,7 @@ describe("/delete", () => {
 		});
 
 		const summary = await send(deps, slash(john, "summary"));
-		expect(summary.embed?.fields).toEqual([{ name: "John Doe", value: "3.00h", inline: true }]);
+		expect(summary.embed?.fields).toEqual([{ name: "John Doe", value: "-# 3.00h", inline: true }]);
 		expect(kept).not.toBe(gone);
 	});
 
@@ -492,7 +492,7 @@ describe("/delete", () => {
 });
 
 describe("/summary", () => {
-	it("answers inline and privately, for the caller and the current month by default", async () => {
+	it("answers inline and publicly, for the caller and the current month by default", async () => {
 		const deps = makeDeps("2026-11-26T10:00");
 		const john = member("John Doe");
 		await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 18:00");
@@ -501,10 +501,10 @@ describe("/summary", () => {
 		const callsBefore = deps.discord.calls.length;
 
 		const outcome = await send(deps, slash(john, "summary"));
-		expect(outcome).toMatchObject({ status: 200, type: 4, ephemeral: true });
+		expect(outcome).toMatchObject({ status: 200, type: 4, ephemeral: false });
 		expect(outcome.embed).toEqual({
 			title: "Summary  •  2026-11",
-			fields: [{ name: "John Doe", value: "12.50h", inline: true }],
+			fields: [{ name: "John Doe", value: "-# 12.50h", inline: true }],
 		});
 		expect(deps.discord.calls).toHaveLength(callsBefore); // a read needs no Discord call at all
 	});
@@ -516,10 +516,10 @@ describe("/summary", () => {
 		await inserted(deps, john, "2026-10-30 09:00", "2026-10-30 12:00");
 
 		const of = async (date: string) => (await send(deps, slash(john, "summary", { date }))).embed;
-		expect(await of("2026")).toMatchObject({ title: "Summary  •  2026", fields: [{ value: "12.00h" }] });
-		expect(await of("2026-10")).toMatchObject({ title: "Summary  •  2026-10", fields: [{ value: "3.00h" }] });
-		expect(await of("2026-11-24")).toMatchObject({ title: "Summary  •  2026-11-24", fields: [{ value: "9.00h" }] });
-		expect(await of("2026-11-23")).toMatchObject({ fields: [{ value: "0.00h" }] });
+		expect(await of("2026")).toMatchObject({ title: "Summary  •  2026", fields: [{ value: "-# 12.00h" }] });
+		expect(await of("2026-10")).toMatchObject({ title: "Summary  •  2026-10", fields: [{ value: "-# 3.00h" }] });
+		expect(await of("2026-11-24")).toMatchObject({ title: "Summary  •  2026-11-24", fields: [{ value: "-# 9.00h" }] });
+		expect(await of("2026-11-23")).toMatchObject({ fields: [{ value: "-# 0.00h" }] });
 	});
 
 	it("takes several mentioned people, in the order given, by name", async () => {
@@ -538,9 +538,9 @@ describe("/summary", () => {
 			slash(hana, "summary", { date: "2026-11", target: `<@${taro.id}> <@!${john.id}>,<@${hana.id}> <@${taro.id}>` }),
 		);
 		expect(outcome.embed?.fields).toEqual([
-			{ name: "Taro", value: "8.25h", inline: true }, // without the live hour
-			{ name: "John Doe", value: "132.00h", inline: true },
-			{ name: "Hana", value: "0.00h", inline: true }, // the caller, who has never been stored
+			{ name: "Taro", value: "-# 8.25h", inline: true }, // without the live hour
+			{ name: "John Doe", value: "-# 132.00h", inline: true },
+			{ name: "Hana", value: "-# 0.00h", inline: true }, // the caller, who has never been stored
 		]);
 	});
 

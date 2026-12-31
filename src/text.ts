@@ -1,7 +1,7 @@
 /**
  * Every message the bot sends in reply to a command: one generic confirmation, which is removed again
  * after a few seconds, and the errors. Card, summary and list layouts live in card.ts and views.ts.
- * All replies are ephemeral: only the person who ran the command sees them.
+ * These replies are all ephemeral: only the person who ran the command sees them.
  */
 
 /** Echoes something the user typed, as inline code that cannot break out of its backticks. */

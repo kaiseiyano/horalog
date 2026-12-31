@@ -9,6 +9,13 @@ import { text } from "./text";
 /** How long the confirmation of a successful command stays before it is removed. */
 const SUCCESS_VISIBLE_MS = 2200;
 
+/** An immediate reply that stays in the channel for everyone to see. */
+const visible = (reply: Reply): Response =>
+	Response.json({
+		type: InteractionResponseType.ChannelMessageWithSource,
+		data: { ...reply, allowed_mentions: { parse: [] } },
+	});
+
 /** An immediate reply only the person who ran the command can see. */
 const ephemeral = (reply: Reply): Response =>
 	Response.json({
@@ -71,9 +78,10 @@ export async function handleInteraction(
 
 	const ctx: CommandContext = { interaction, actor };
 
-	// read-only commands answer inline: the reply is the answer
+	// read-only commands answer inline: the reply is the answer. Errors are private even when the answer is public.
 	if (!command.defer) {
-		return ephemeral(await command.run(deps, ctx).catch((error) => failure(ctx, error)));
+		const answer = command.public ? visible : ephemeral;
+		return command.run(deps, ctx).then(answer, (error) => ephemeral(failure(ctx, error)));
 	}
 
 	// the "thinking" reply becomes a confirmation that is removed after a moment, or the error, which stays

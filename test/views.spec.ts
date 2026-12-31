@@ -32,9 +32,9 @@ describe("renderSummary", () => {
 		expect(summary).toEqual({
 			title: "Summary  •  2026-12",
 			fields: [
-				{ name: "John Doe", value: "42.67h", inline: true },
-				{ name: "Kaisei Yano", value: "8.00h", inline: true },
-				{ name: "Mitsuru Koyama", value: "0.00h", inline: true },
+				{ name: "John Doe", value: "-# 42.67h", inline: true },
+				{ name: "Kaisei Yano", value: "-# 8.00h", inline: true },
+				{ name: "Mitsuru Koyama", value: "-# 0.00h", inline: true },
 			],
 		});
 	});
@@ -50,7 +50,7 @@ describe("renderSummary", () => {
 		);
 		expect(summary.fields).toEqual([
 			{ name: "Unknown", value: "0.00h  •  <@1>", inline: true },
-			{ name: "x\\_y\\_", value: "0.00h", inline: true },
+			{ name: "x\\_y\\_", value: "-# 0.00h", inline: true },
 		]);
 	});
 

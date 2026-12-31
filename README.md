@@ -37,7 +37,7 @@ Active - 08:00      Resting - 01:00
 - Totals count finished sessions. `/list` shows a live session next to them as `live +HH:MM`; `/summary` leaves it out.
 - Anyone can insert, update or delete anyone's sessions. Who did it is stored with the session and written to the Worker's logs.
 - A command that works answers `> **Success** | ...`, which disappears after a few seconds: the session message shows the result. A failure is answered with `> **Error** | ...`, which stays. `/summary` and `/list` answer with their result.
-- Replies to commands are only visible to the person who ran them. The session messages are public.
+- `/summary` posts its result in the channel it was run in, for everyone to see. All other replies, and all errors, are only visible to the person who ran the command. The session messages are public.
 
 ## Setup
 

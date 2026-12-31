@@ -150,12 +150,12 @@ describe("worker", () => {
 		const response = await call(await signed(slash(john, "summary", { date: "2026-11" })));
 		const body = (await response.json()) as {
 			type: number;
-			data: { flags: number; embeds: { title: string; fields: { name: string; value: string }[] }[] };
+			data: { flags?: number; embeds: { title: string; fields: { name: string; value: string }[] }[] };
 		};
 
 		expect(body.type).toBe(4);
-		expect(body.data.flags).toBe(64);
-		expect(body.data.embeds[0]).toMatchObject({ title: "Summary  •  2026-11", fields: [{ name: "John Doe", value: "0.00h" }] });
+		expect(body.data.flags).toBeUndefined(); // not ephemeral: the channel sees it
+		expect(body.data.embeds[0]).toMatchObject({ title: "Summary  •  2026-11", fields: [{ name: "John Doe", value: "-# 0.00h" }] });
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 });
