@@ -4,11 +4,10 @@
  *   bun run register             upload the commands (replaces the server's existing ones for this bot)
  *   bun run register --dry-run   print what would be uploaded, without contacting Discord
  *
- * Needs DISCORD_BOT_TOKEN in the environment (bun reads `.env`) and DISCORD_GUILD_ID in wrangler.jsonc `vars`.
+ * Needs DISCORD_BOT_TOKEN and DISCORD_GUILD_ID in the environment (bun reads `.env`).
  * Run it again whenever src/discord/commands.ts changes. Server commands update immediately.
  */
 import { commandDefinitions } from "../src/discord/commands";
-import config from "../wrangler.jsonc";
 
 const API_BASE = "https://discord.com/api/v10";
 const dryRun = process.argv.includes("--dry-run");
@@ -24,9 +23,9 @@ if (dryRun) {
 }
 
 const token = process.env.DISCORD_BOT_TOKEN;
-const guildId: string | undefined = config.vars?.DISCORD_GUILD_ID;
+const guildId = process.env.DISCORD_GUILD_ID;
 if (!token) fail("DISCORD_BOT_TOKEN is not set. Put it in .env (see .env.example).");
-if (!guildId) fail('DISCORD_GUILD_ID is empty. Set it under "vars" in wrangler.jsonc.');
+if (!guildId) fail("DISCORD_GUILD_ID is not set. Put it in .env (see .env.example).");
 
 const headers = {
 	Authorization: `Bot ${token}`,

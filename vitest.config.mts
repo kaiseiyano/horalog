@@ -2,10 +2,12 @@ import path from "node:path";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-// Fixed fake secrets. Specs that exercise signature checks pass their own generated key.
+// Fixed fake settings. Specs that exercise signature checks pass their own generated key.
 const TEST_SECRETS = {
 	DISCORD_BOT_TOKEN: "test-bot-token",
 	DISCORD_PUBLIC_KEY: "00".repeat(32),
+	DISCORD_GUILD_ID: "100000000000000001",
+	CARD_CHANNEL_ID: "200000000000000002",
 };
 
 // wrangler.jsonc lists these as required secrets. Supplying them through the environment keeps
@@ -23,8 +25,6 @@ export default defineConfig(async () => {
 					// so tests never run with real credentials.
 					bindings: {
 						...TEST_SECRETS,
-						DISCORD_GUILD_ID: "100000000000000001",
-						CARD_CHANNEL_ID: "200000000000000002",
 						// Applied to the local D1 database by test/apply-migrations.ts.
 						TEST_MIGRATIONS: migrations,
 					},

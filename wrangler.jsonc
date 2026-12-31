@@ -13,29 +13,20 @@
 	"upload_source_maps": true,
 	/**
 	 * Sessions, breaks and display names.
-	 * Create it with `bunx wrangler d1 create nippo-max` and paste the id it prints below.
+	 * There is no `database_id` on purpose: wrangler finds the database by its name, and the first deploy creates it.
 	 */
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "nippo-max",
-			"database_id": "00000000-0000-0000-0000-000000000000",
 			"migrations_dir": "migrations",
 		},
 	],
 	/**
-	 * Non-secret configuration. Both are Discord ids (right-click > Copy ID with Developer Mode on).
-	 * DISCORD_GUILD_ID: the one server this bot serves. Interactions from anywhere else are refused.
-	 * CARD_CHANNEL_ID: the channel every session card is posted to.
-	 */
-	"vars": {
-		"DISCORD_GUILD_ID": "",
-		"CARD_CHANNEL_ID": "",
-	},
-	/**
-	 * Set with `bunx wrangler secret put <NAME>`. For local dev put them in `.env` (see `.env.example`).
+	 * Everything that differs between deployments. The values live in `.env` (see `.env.example`),
+	 * and `bun run deploy` uploads them.
 	 */
 	"secrets": {
-		"required": ["DISCORD_PUBLIC_KEY", "DISCORD_BOT_TOKEN"],
+		"required": ["DISCORD_PUBLIC_KEY", "DISCORD_BOT_TOKEN", "DISCORD_GUILD_ID", "CARD_CHANNEL_ID"],
 	},
 }
