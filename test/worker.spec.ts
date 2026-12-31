@@ -2,6 +2,7 @@ import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test"
 import { env } from "cloudflare:workers";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { SUCCESS_VISIBLE_MS } from "../src/router";
 import { member, sessionsOf, slash } from "./helpers";
 
 // The whole HTTP path, as Discord uses it: a signed POST in, JSON out, follow-up calls to Discord's API.
@@ -101,11 +102,12 @@ describe("worker", () => {
 
 	it("handles /log end to end: defers, records the session, posts the card, confirms, then removes the confirmation", async () => {
 		const outbound = recordOutbound();
-		// The confirmation stays for three seconds before it is removed. Only that wait is cut short here.
+		// The confirmation stays for a moment before it is removed. Only that wait is cut short here.
 		const realSetTimeout = setTimeout;
 		const timer = vi
 			.spyOn(globalThis, "setTimeout")
-			.mockImplementation(((done: () => void, ms?: number) => realSetTimeout(done, ms === 3000 ? 0 : ms)) as typeof setTimeout);
+			.mockImplementation(((done: () => void, ms?: number) =>
+				realSetTimeout(done, ms === SUCCESS_VISIBLE_MS ? 0 : ms)) as typeof setTimeout);
 		const john = member("John Doe");
 		const response = await call(await signed(slash(john, "log")));
 
@@ -127,7 +129,7 @@ describe("worker", () => {
 		expect(card.body.allowed_mentions).toEqual({ parse: [] });
 		expect(confirmation.authorization).toBeNull();
 		expect(confirmation.body).toEqual({ content: "> **Success** | Ran command request.", allowed_mentions: { parse: [] } });
-		expect(timer).toHaveBeenCalledWith(expect.any(Function), 3000);
+		expect(timer).toHaveBeenCalledWith(expect.any(Function), SUCCESS_VISIBLE_MS);
 		expect(removal.authorization).toBeNull();
 		expect(removal.body).toBeNull();
 	});

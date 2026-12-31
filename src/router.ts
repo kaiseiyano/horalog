@@ -7,7 +7,7 @@ import { UserError } from "./errors";
 import { text } from "./text";
 
 /** How long the confirmation of a successful command stays before it is removed. */
-const SUCCESS_VISIBLE_MS = 2200;
+export const SUCCESS_VISIBLE_MS = 2200;
 
 /** An immediate reply that stays in the channel for everyone to see. */
 const visible = (reply: Reply): Response =>

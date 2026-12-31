@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CardColor } from "../src/card";
 import { commands } from "../src/commands";
+import { list } from "../src/commands/list";
 import { DiscordApiError } from "../src/discord/api";
 import { commandDefinitions } from "../src/discord/commands";
+import { SUCCESS_VISIBLE_MS } from "../src/router";
 import { text } from "../src/text";
 import { breaksOf, cardFields, cardOf, jst, makeDeps, member, send, sessionsOf, slash, type Member, type TestDeps } from "./helpers";
 
@@ -47,9 +49,9 @@ describe("/log", () => {
 			content: "> **Success** | Ran command request.",
 			removed: true,
 		});
-		// The confirmation is shown, stays for three seconds, and is then removed.
+		// The confirmation is shown, stays for a moment, and is then removed.
 		expect(deps.discord.calls.map((call) => call.op)).toEqual(["create", "original", "delete"]);
-		expect(deps.slept).toEqual([3000]);
+		expect(deps.slept).toEqual([SUCCESS_VISIBLE_MS]);
 
 		expect(deps.discord.callsOf("create")).toMatchObject([{ channelId: deps.config.cardChannelId }]);
 		expect(cardOf(deps)).toEqual({
@@ -569,6 +571,16 @@ describe("/summary", () => {
 });
 
 describe("/list", () => {
+	// The command is switched off in src/commands/index.ts. It is switched on here only, so its code stays tested.
+	const registered = commands.list;
+	beforeAll(() => {
+		commands.list = list;
+	});
+	afterAll(() => {
+		if (registered) commands.list = registered;
+		else delete commands.list;
+	});
+
 	it("lists sessions oldest first with their ids, then the totals", async () => {
 		const deps = makeDeps("2026-11-26T10:00");
 		const john = member("John Doe");
