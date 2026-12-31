@@ -7,7 +7,7 @@ import { handleInteraction } from "./router";
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		if (request.method !== "POST") {
-			return new Response("nippo-max: Discord interactions endpoint", { status: 405, headers: { Allow: "POST" } });
+			return new Response("horalog: Discord interactions endpoint", { status: 405, headers: { Allow: "POST" } });
 		}
 
 		const body = await verifyRequest(request, env.DISCORD_PUBLIC_KEY);

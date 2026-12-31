@@ -4,7 +4,7 @@
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "nippo-max",
+	"name": "horalog",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-11-23",
 	"observability": {
@@ -18,7 +18,7 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "nippo-max",
+			"database_name": "horalog",
 			"migrations_dir": "migrations",
 		},
 	],

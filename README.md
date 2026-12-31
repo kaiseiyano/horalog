@@ -1,4 +1,4 @@
-# nippo-max
+# horalog
 
 A Discord bot for tracking working time. It runs as a Cloudflare Worker that Discord calls for every slash command, and stores sessions in D1. You host it yourself: one deployment serves one Discord server, on your own Cloudflare account.
 
@@ -46,8 +46,8 @@ You need [Bun](https://bun.sh), a Cloudflare account, and permission to add a bo
 
 1. **Get the code.**
    ```sh
-   git clone <this repository's URL> nippo-max
-   cd nippo-max
+   git clone <this repository's URL> horalog
+   cd horalog
    bun install
    ```
 2. **Create the Discord application** at <https://discord.com/developers/applications>. Optionally turn off **Public Bot** so only you can add it to a server; the Worker refuses other servers either way.

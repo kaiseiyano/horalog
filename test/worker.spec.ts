@@ -30,7 +30,7 @@ async function signed(payload: unknown, tamper: { body?: string; signature?: str
 	const signature = toHex(await crypto.subtle.sign("Ed25519", keys.privateKey, new TextEncoder().encode(timestamp + body)));
 	const headers = new Headers({ "Content-Type": "application/json", "X-Signature-Ed25519": tamper.signature ?? signature });
 	if (tamper.timestamp !== null) headers.set("X-Signature-Timestamp", tamper.timestamp ?? timestamp);
-	return new IncomingRequest("https://nippo-max.example/", { method: "POST", headers, body: tamper.body ?? body });
+	return new IncomingRequest("https://horalog.example/", { method: "POST", headers, body: tamper.body ?? body });
 }
 
 async function call(request: Request<unknown, IncomingRequestCfProperties>, withEnv: Env = testEnv) {
@@ -42,7 +42,7 @@ async function call(request: Request<unknown, IncomingRequestCfProperties>, with
 
 describe("worker", () => {
 	it("only accepts POST", async () => {
-		const response = await call(new IncomingRequest("https://nippo-max.example/"));
+		const response = await call(new IncomingRequest("https://horalog.example/"));
 		expect(response.status).toBe(405);
 	});
 
@@ -65,7 +65,7 @@ describe("worker", () => {
 	});
 
 	it("answers 401 when no signature is sent at all", async () => {
-		const response = await call(new IncomingRequest("https://nippo-max.example/", { method: "POST", body: '{"type":1}' }));
+		const response = await call(new IncomingRequest("https://horalog.example/", { method: "POST", body: '{"type":1}' }));
 		expect(response.status).toBe(401);
 	});
 

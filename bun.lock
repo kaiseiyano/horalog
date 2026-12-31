@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "nippo-max",
+      "name": "horalog",
       "dependencies": {
         "discord-api-types": "^0.38.60",
       },
