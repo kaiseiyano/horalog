@@ -1,10 +1,11 @@
 import type { APIEmbed } from "discord-api-types/v10";
-import { CardColor } from "./card";
+import { BLANK, CardColor, escapeMarkdown } from "./card";
 import type { ListRow, Totals } from "./repo";
 import { fmtDuration, fmtHours, fmtMonthDay, fmtTime } from "./time";
 
 /**
- * The /summary and /list replies: one grey embed whose lines are inline code. People are shown as mentions outside the code, where Discord renders them.
+ * The /summary and /list replies. /summary is a plain embed with a column per person. /list is one grey embed
+ * whose lines are inline code, with people shown as mentions outside the code, where Discord renders them.
  */
 
 /** Discord's limit for an embed description. */
@@ -13,32 +14,29 @@ const DESCRIPTION_LIMIT = 4096;
 const sessionsWord = (n: number): string => (n === 1 ? "session" : "sessions");
 const liveSuffix = (liveSeconds: number | null): string => (liveSeconds === null ? "" : ` · live +${fmtDuration(liveSeconds)}`);
 
-/** "132.50h · 22 sessions · live +01:15", with the numbers padded to the given widths so lines align. */
-function totalsText(totals: Totals, hoursWidth = 0, countWidth = 0): string {
-	const hours = fmtHours(totals.workSeconds).padStart(hoursWidth);
-	const count = String(totals.sessions).padStart(countWidth);
-	return `${hours} · ${count} ${sessionsWord(totals.sessions)}${liveSuffix(totals.liveSeconds)}`;
-}
+/** "132.50h · 22 sessions · live +01:15" */
+const totalsText = (totals: Totals): string =>
+	`${fmtHours(totals.workSeconds)} · ${totals.sessions} ${sessionsWord(totals.sessions)}${liveSuffix(totals.liveSeconds)}`;
 
-function grandTotal(all: Totals[]): Totals {
-	const live = all.filter((t) => t.liveSeconds !== null);
-	return {
-		sessions: all.reduce((sum, t) => sum + t.sessions, 0),
-		workSeconds: all.reduce((sum, t) => sum + t.workSeconds, 0),
-		liveSeconds: live.length > 0 ? live.reduce((sum, t) => sum + (t.liveSeconds ?? 0), 0) : null,
-	};
-}
+/**
+ * One column per person with their hours from finished sessions, three to a row. `totals` is in display order.
+ * Field names cannot render mentions, so people are shown by name. Someone the bot has never seen has no
+ * name to show, so their mention goes next to the hours, where Discord does render it.
+ */
+export function renderSummary(label: string, totals: Map<string, Totals>, names: Map<string, string>): APIEmbed {
+	const fields = [...totals].map(([userId, t]) => {
+		const name = names.get(userId);
+		const hours = fmtHours(t.workSeconds);
+		return {
+			name: escapeMarkdown(name ?? "Unknown"),
+			value: name === undefined ? `${hours}  •  <@${userId}>` : `-# ${hours}`,
+			inline: true,
+		};
+	});
+	// Discord stretches a last row of two across the full width; an empty third column keeps it under the rows above.
+	if (fields.length > 3 && fields.length % 3 === 2) fields.push({ name: BLANK, value: BLANK, inline: true });
 
-/** One line per person, plus a total when there is more than one. `totals` is in display order. */
-export function renderSummary(label: string, totals: Map<string, Totals>): APIEmbed {
-	const all = [...totals.values()];
-	const hoursWidth = Math.max(...all.map((t) => fmtHours(t.workSeconds).length));
-	const countWidth = Math.max(...all.map((t) => String(t.sessions).length));
-
-	const lines = [...totals].map(([userId, t]) => `<@${userId}> \`${totalsText(t, hoursWidth, countWidth)}\``);
-	if (all.length > 1) lines.push(`\`Total: ${totalsText(grandTotal(all))}\``);
-
-	return { title: `\`Summary ${label}\``, description: lines.join("\n"), color: CardColor.Finished };
+	return { title: `Summary  •  ${label}`, fields };
 }
 
 /**

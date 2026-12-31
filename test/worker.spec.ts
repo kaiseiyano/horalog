@@ -148,11 +148,14 @@ describe("worker", () => {
 		const fetchSpy = vi.spyOn(globalThis, "fetch");
 		const john = member("John Doe");
 		const response = await call(await signed(slash(john, "summary", { date: "2026-11" })));
-		const body = (await response.json()) as { type: number; data: { flags: number; embeds: { title: string; description: string }[] } };
+		const body = (await response.json()) as {
+			type: number;
+			data: { flags: number; embeds: { title: string; fields: { name: string; value: string }[] }[] };
+		};
 
 		expect(body.type).toBe(4);
 		expect(body.data.flags).toBe(64);
-		expect(body.data.embeds[0]).toMatchObject({ title: "`Summary 2026-11`", description: `<@${john.id}> \`0.00h · 0 sessions\`` });
+		expect(body.data.embeds[0]).toMatchObject({ title: "Summary  •  2026-11", fields: [{ name: "John Doe", value: "0.00h" }] });
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 });

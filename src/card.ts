@@ -37,17 +37,17 @@ export function workAndRest(record: Pick<CardRecord, "session" | "breaks">, now:
 	return { work: Math.max(0, end - record.session.started_at - rest), rest };
 }
 
-/** Discord's limit for the value of one embed field. */
-const FIELD_VALUE_LIMIT = 1024;
+/** Room for text in one embed field: Discord's limit for its value, less the "-# " that makes it small. */
+const FIELD_VALUE_LIMIT = 1024 - "-# ".length;
 
-/** Discord refuses an empty field value, so a session without breaks gets an invisible character. */
-const BLANK = "\u200b";
+/** Discord refuses empty field texts, so anything left blank gets an invisible character. */
+export const BLANK = "\u200b";
 
 /** Italic markers around spaces: Discord draws them as a gap, which keeps the two columns apart. */
 const COLUMN_GAP = "_     _";
 
 /** Names are shown as text, so anything Discord would read as formatting is escaped. */
-const escapeMarkdown = (s: string): string => s.replace(/[\\*_~|`<>[\]()]/g, "\\$&");
+export const escapeMarkdown = (s: string): string => s.replace(/[\\*_~|`<>[\]()]/g, "\\$&");
 
 const fmtSpan = (start: number, end: number | null): string => `${fmtTime(start)} - ${end === null ? "" : fmtTime(end)}`;
 

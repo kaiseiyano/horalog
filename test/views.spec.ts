@@ -10,33 +10,64 @@ const totals = (sessions: number, hours: number, liveMinutes: number | null = nu
 });
 
 describe("renderSummary", () => {
-	it("shows a single person on one line with no total", () => {
-		expect(renderSummary("2026-11", new Map([["1", totals(22, 132.5)]])).description).toBe("<@1> `132.50h · 22 sessions`");
+	const people = (count: number) => {
+		const ids = Array.from({ length: count }, (_, i) => `${100000000000000000n + BigInt(i)}`);
+		return { totals: new Map(ids.map((id) => [id, totals(1, 42.67)])), names: new Map(ids.map((id) => [id, "*".repeat(64)])) };
+	};
+
+	it("matches the design: a column per person, in the order given", () => {
+		const summary = renderSummary(
+			"2026-12",
+			new Map([
+				["1", totals(22, 42.67)],
+				["2", totals(1, 8, 75)], // the live session is not counted
+				["3", totals(0, 0)],
+			]),
+			new Map([
+				["3", "Mitsuru Koyama"],
+				["2", "Kaisei Yano"],
+				["1", "John Doe"],
+			]),
+		);
+		expect(summary).toEqual({
+			title: "Summary  •  2026-12",
+			fields: [
+				{ name: "John Doe", value: "42.67h", inline: true },
+				{ name: "Kaisei Yano", value: "8.00h", inline: true },
+				{ name: "Mitsuru Koyama", value: "0.00h", inline: true },
+			],
+		});
 	});
 
-	it("aligns the numbers and adds a total for several people", () => {
+	it("mentions someone whose name is not known, and escapes formatting in names", () => {
 		const summary = renderSummary(
 			"2026",
 			new Map([
-				["1", totals(22, 132.5)],
-				["2", totals(1, 8, 75)],
-				["3", totals(0, 0)],
+				["1", totals(0, 0)],
+				["2", totals(0, 0)],
 			]),
+			new Map([["2", "x_y_"]]),
 		);
-		expect(summary.title).toBe("`Summary 2026`");
-		expect(summary.description).toBe(
-			[
-				"<@1> `132.50h · 22 sessions`",
-				"<@2> `  8.00h ·  1 session · live +01:15`",
-				"<@3> `  0.00h ·  0 sessions`",
-				"`Total: 140.50h · 23 sessions · live +01:15`",
-			].join("\n"),
-		);
+		expect(summary.fields).toEqual([
+			{ name: "Unknown", value: "0.00h  •  <@1>", inline: true },
+			{ name: "x\\_y\\_", value: "0.00h", inline: true },
+		]);
 	});
 
-	it("stays within the embed limit for the most people a command accepts", () => {
-		const everyone = new Map(Array.from({ length: 25 }, (_, i) => [`${100000000000000000n + BigInt(i)}`, totals(250, 2000.25, 600)]));
-		expect(renderSummary("2026", everyone).description!.length).toBeLessThanOrEqual(4096);
+	it.each([
+		[1, 1],
+		[2, 2],
+		[4, 4],
+		[5, 6],
+		[6, 6],
+		[23, 24],
+		[25, 25],
+	])("draws %i people as %i columns, within Discord's limits", (count, columns) => {
+		const { totals, names } = people(count);
+		const fields = renderSummary("2026", totals, names).fields!;
+		expect(fields).toHaveLength(columns); // at most 25
+		expect(fields.every((field) => field.name.length > 0 && field.name.length <= 256 && field.value.length > 0)).toBe(true);
+		expect(fields.reduce((sum, field) => sum + field.name.length + field.value.length, 0)).toBeLessThan(5900); // 6000 for the whole embed
 	});
 });
 

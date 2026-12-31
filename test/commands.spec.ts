@@ -459,7 +459,7 @@ describe("/delete", () => {
 		});
 
 		const summary = await send(deps, slash(john, "summary"));
-		expect(summary.embed?.description).toBe(`<@${john.id}> \`3.00h · 1 session\``);
+		expect(summary.embed?.fields).toEqual([{ name: "John Doe", value: "3.00h", inline: true }]);
 		expect(kept).not.toBe(gone);
 	});
 
@@ -503,9 +503,8 @@ describe("/summary", () => {
 		const outcome = await send(deps, slash(john, "summary"));
 		expect(outcome).toMatchObject({ status: 200, type: 4, ephemeral: true });
 		expect(outcome.embed).toEqual({
-			title: "`Summary 2026-11`",
-			description: `<@${john.id}> \`12.50h · 2 sessions\``,
-			color: CardColor.Finished,
+			title: "Summary  •  2026-11",
+			fields: [{ name: "John Doe", value: "12.50h", inline: true }],
 		});
 		expect(deps.discord.calls).toHaveLength(callsBefore); // a read needs no Discord call at all
 	});
@@ -517,13 +516,13 @@ describe("/summary", () => {
 		await inserted(deps, john, "2026-10-30 09:00", "2026-10-30 12:00");
 
 		const of = async (date: string) => (await send(deps, slash(john, "summary", { date }))).embed;
-		expect(await of("2026")).toMatchObject({ title: "`Summary 2026`", description: `<@${john.id}> \`12.00h · 2 sessions\`` });
-		expect(await of("2026-10")).toMatchObject({ title: "`Summary 2026-10`", description: `<@${john.id}> \`3.00h · 1 session\`` });
-		expect(await of("2026-11-24")).toMatchObject({ title: "`Summary 2026-11-24`", description: `<@${john.id}> \`9.00h · 1 session\`` });
-		expect(await of("2026-11-23")).toMatchObject({ description: `<@${john.id}> \`0.00h · 0 sessions\`` });
+		expect(await of("2026")).toMatchObject({ title: "Summary  •  2026", fields: [{ value: "12.00h" }] });
+		expect(await of("2026-10")).toMatchObject({ title: "Summary  •  2026-10", fields: [{ value: "3.00h" }] });
+		expect(await of("2026-11-24")).toMatchObject({ title: "Summary  •  2026-11-24", fields: [{ value: "9.00h" }] });
+		expect(await of("2026-11-23")).toMatchObject({ fields: [{ value: "0.00h" }] });
 	});
 
-	it("takes several mentioned people, in the order given, with a total", async () => {
+	it("takes several mentioned people, in the order given, by name", async () => {
 		const deps = makeDeps("2026-11-26T10:00");
 		const [john, taro, hana] = [member("John Doe"), member("Taro"), member("Hana")];
 		for (let day = 2; day <= 13; day++) {
@@ -538,14 +537,18 @@ describe("/summary", () => {
 			deps,
 			slash(hana, "summary", { date: "2026-11", target: `<@${taro.id}> <@!${john.id}>,<@${hana.id}> <@${taro.id}>` }),
 		);
-		expect(outcome.embed?.description).toBe(
-			[
-				`<@${taro.id}> \`  8.25h ·  1 session · live +01:00\``,
-				`<@${john.id}> \`132.00h · 12 sessions\``,
-				`<@${hana.id}> \`  0.00h ·  0 sessions\``,
-				"`Total: 140.25h · 13 sessions · live +01:00`",
-			].join("\n"),
-		);
+		expect(outcome.embed?.fields).toEqual([
+			{ name: "Taro", value: "8.25h", inline: true }, // without the live hour
+			{ name: "John Doe", value: "132.00h", inline: true },
+			{ name: "Hana", value: "0.00h", inline: true }, // the caller, who has never been stored
+		]);
+	});
+
+	it("mentions a person the bot has never seen", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const stranger = member("Stranger");
+		const outcome = await send(deps, slash(member("John Doe"), "summary", { target: `<@${stranger.id}>` }));
+		expect(outcome.embed?.fields).toEqual([{ name: "Unknown", value: `0.00h  •  <@${stranger.id}>`, inline: true }]);
 	});
 
 	it.each([

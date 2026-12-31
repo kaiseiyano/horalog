@@ -213,6 +213,6 @@ export const cardOf = (deps: TestDeps, messageId = "message-1"): APIEmbed | unde
 
 /** The two columns a card should show. Without breaks the second one is an invisible character. */
 export const cardFields = (work: string, span: string, rest: string, breaks = "\u200b"): APIEmbed["fields"] => [
-	{ name: `Active - ${work}_     _`, value: span, inline: true },
-	{ name: `Resting - ${rest}`, value: breaks, inline: true },
+	{ name: `Active  -  ${work}_     _`, value: `-# ${span}`, inline: true },
+	{ name: `Resting  -  ${rest}`, value: `-# ${breaks}`, inline: true },
 ];

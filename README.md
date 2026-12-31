@@ -23,7 +23,7 @@ Active - 08:00      Resting - 01:00
 | -------------------------------- | -------------------------------------------------------------------------------- |
 | `/log`                           | Starts a session, or ends the one you are in (and its break, if you are on one). |
 | `/break`                         | Starts a break in your live session, or ends the break you are on.               |
-| `/summary [date] [target]`       | Hours worked and number of sessions, per person.                                 |
+| `/summary [date] [target]`       | Hours worked, per person.                                                        |
 | `/list [date] [target]`          | Sessions with their ids.                                                         |
 | `/insert <start> <end> [target]` | Adds a finished session by hand.                                                 |
 | `/update <id> [start] [end]`     | Changes a session's start or end. Giving an end to a live session finishes it.   |
@@ -34,7 +34,7 @@ Active - 08:00      Resting - 01:00
 - **`start` / `end`** are `YYYY-MM-DD HH:mm`, or just `HH:mm`. A bare `HH:mm` means: for an inserted start, the most recent such time; for a changed start, the one nearest the current start; for any end, the first one after the start. The session message shows the times it settled on.
 - All times are JST and are kept to the minute.
 - Sessions of one person cannot overlap, cannot be in the future, and cannot be longer than 24 hours when entered by hand.
-- Totals count finished sessions. A live session is shown next to them as `live +HH:MM`.
+- Totals count finished sessions. `/list` shows a live session next to them as `live +HH:MM`; `/summary` leaves it out.
 - Anyone can insert, update or delete anyone's sessions. Who did it is stored with the session and written to the Worker's logs.
 - A command that works answers `> **Success** | ...`, which disappears after a few seconds: the session message shows the result. A failure is answered with `> **Error** | ...`, which stays. `/summary` and `/list` answer with their result.
 - Replies to commands are only visible to the person who ran them. The session messages are public.

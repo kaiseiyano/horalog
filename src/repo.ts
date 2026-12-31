@@ -50,6 +50,15 @@ export async function upsertUser(db: D1Database, userId: string, name: string, r
 		.run();
 }
 
+/** Latest known display names. Users who have never been seen are missing from the result. */
+export async function getNames(db: D1Database, userIds: string[]): Promise<Map<string, string>> {
+	const result = await db
+		.prepare(`SELECT user_id, name FROM users WHERE user_id IN (${userIds.map((_, i) => `?${i + 1}`).join(", ")})`)
+		.bind(...userIds)
+		.all<{ user_id: string; name: string }>();
+	return new Map(result.results.map((row) => [row.user_id, row.name]));
+}
+
 // ---- /log ----
 
 export type LogResult =

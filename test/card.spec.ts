@@ -47,8 +47,8 @@ describe("renderCard", () => {
 			title: "**John Doe**  •  42.67h",
 			color: 0xb3ff00,
 			fields: [
-				{ name: "Active - 03:18_     _", value: "15:25 - ", inline: true },
-				{ name: "Resting - 01:12", value: "16:03 - 16:32, 19:12 - 19:55", inline: true },
+				{ name: "Active  -  03:18_     _", value: "-# 15:25 - ", inline: true },
+				{ name: "Resting  -  01:12", value: "-# 16:03 - 16:32, 19:12 - 19:55", inline: true },
 			],
 			footer: { text: "#12  •  Status - Active" },
 			timestamp: "2026-11-25T06:25:00.000Z",
@@ -139,7 +139,7 @@ describe("renderCard", () => {
 		});
 		const value = renderCard(record({ start: "2026-11-25T09:00", breaks }), jst("2026-11-25T20:00")).fields![1].value;
 		expect(value.length).toBeLessThanOrEqual(1024);
-		expect(value).toMatch(/^…, \d\d:\d\d - /);
+		expect(value).toMatch(/^-# …, \d\d:\d\d - /);
 		expect(value).toMatch(/, 18:54 - 18:54$/);
 	});
 
