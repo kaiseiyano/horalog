@@ -134,9 +134,9 @@ describe("worker", () => {
 		expect(removal.body).toBeNull();
 	});
 
-	it("handles a failing /break end to end: defers, then fills the reply in with the error", async () => {
+	it("handles a failing /rest end to end: defers, then fills the reply in with the error", async () => {
 		const outbound = recordOutbound();
-		const response = await call(await signed(slash(member("John Doe"), "break")));
+		const response = await call(await signed(slash(member("John Doe"), "rest")));
 
 		expect(await response.json()).toEqual({ type: 5, data: { flags: 64 } });
 		expect(outbound.map((call) => `${call.method} ${call.url}`)).toEqual([

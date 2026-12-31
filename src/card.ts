@@ -98,7 +98,7 @@ const MAX_SYNC_ROUNDS = 4;
 /**
  * Makes a session's card match the database: posts it the first time, edits it afterwards.
  *
- * Several requests can sync the same card at once (a quick /log then /break), and Discord may apply
+ * Several requests can sync the same card at once (a quick /log then /rest), and Discord may apply
  * their edits in any order. So after every write this checks the session's `rev` again and goes round
  * once more if it moved: the last writer always ends up having written the latest state.
  */

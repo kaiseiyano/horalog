@@ -65,7 +65,7 @@ describe("syncCard", () => {
 		const deps = makeDeps("2026-11-25T09:00");
 		const { user, sessionId } = await liveSession(deps);
 
-		// The first sync is held inside its POST while a /break arrives and syncs too.
+		// The first sync is held inside its POST while a /rest arrives and syncs too.
 		const posting = gate();
 		const reachedPost = gate();
 		deps.discord.before.create = async () => {

@@ -22,7 +22,7 @@ Active - 08:00      Resting - 01:00
 | Command                          | What it does                                                                     |
 | -------------------------------- | -------------------------------------------------------------------------------- |
 | `/log`                           | Starts a session, or ends the one you are in (and its break, if you are on one). |
-| `/break`                         | Starts a break in your live session, or ends the break you are on.               |
+| `/rest`                          | Starts a break in your live session, or ends the break you are on.               |
 | `/summary [date] [target]`       | Hours worked, per person.                                                        |
 | `/list [date] [target]`          | Sessions with their ids.                                                         |
 | `/insert <start> <end> [target]` | Adds a finished session by hand.                                                 |
@@ -95,7 +95,7 @@ Discord can only reach a public URL, so real commands need a deployed Worker (or
 ## How it works
 
 - `src/index.ts` checks Discord's Ed25519 signature on every request and hands the interaction to `src/router.ts`.
-- Commands that change data (`/log`, `/break`, `/insert`, `/update`, `/delete`) reply with a private "thinking" placeholder straight away and do the work after the response. Then they turn the placeholder into `> **Success** | ...` and remove it a few seconds later, or fill it in with the error if the command failed. `/summary` and `/list` answer directly.
+- Commands that change data (`/log`, `/rest`, `/insert`, `/update`, `/delete`) reply with a private "thinking" placeholder straight away and do the work after the response. Then they turn the placeholder into `> **Success** | ...` and remove it a few seconds later, or fill it in with the error if the command failed. `/summary` and `/list` answer directly.
 - `src/repo.ts` holds all SQL. Every state change is a single conditional statement, so two commands arriving together cannot leave two live sessions, or a break running on a finished session.
 - `src/card.ts` draws the session message and keeps it in step with the database (`syncCard`). The database is the source of truth: if Discord cannot be reached, the change is still saved and the message catches up on the session's next change.
 - `src/views.ts` draws `/summary` and `/list`; `src/text.ts` holds every message the bot replies with.

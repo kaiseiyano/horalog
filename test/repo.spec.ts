@@ -26,7 +26,7 @@ async function finished(userId: string, start: string, end: string): Promise<num
 	return result.sessionId;
 }
 
-/** Adds a closed break directly, for arranging state that /break alone cannot build after the fact. */
+/** Adds a closed break directly, for arranging state that /rest alone cannot build after the fact. */
 async function addBreak(sessionId: number, start: string, end: string | null): Promise<void> {
 	await db
 		.prepare(`INSERT INTO breaks (session_id, started_at, ended_at) VALUES (?1, ?2, ?3)`)
@@ -149,7 +149,7 @@ describe("toggleBreak", () => {
 		]);
 	});
 
-	it("/log and /break at the same moment never leave an open break on a finished session", async () => {
+	it("/log and /rest at the same moment never leave an open break on a finished session", async () => {
 		for (let round = 0; round < 25; round++) {
 			const user = uid();
 			const { sessionId } = await toggleLog(db, user, jst("2026-11-25T09:00"), jst("2026-11-25T09:00"));

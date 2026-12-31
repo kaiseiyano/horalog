@@ -45,7 +45,7 @@ const command = (
 
 export const commandDefinitions: RESTPostAPIChatInputApplicationCommandsJSONBody[] = [
 	command("log", "Start a work session, or end the one you are in."),
-	command("break", "Start a break in your session, or end the break you are on."),
+	command("rest", "Start a break in your session, or end the break you are on."),
 	command("summary", "Hours worked in a period.", [date, targets]),
 	// command("list", "Sessions in a period, with their ids.", [date, targets]),
 	command("insert", "Add a finished session by hand.", [

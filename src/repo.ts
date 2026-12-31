@@ -115,7 +115,7 @@ export async function findLiveSession(db: D1Database, userId: string): Promise<S
 	return db.prepare(`SELECT ${SESSION_COLUMNS} FROM sessions WHERE user_id = ?1 AND ${LIVE}`).bind(userId).first<SessionRow>();
 }
 
-// ---- /break ----
+// ---- /rest ----
 
 export type BreakResult =
 	| { action: "started"; sessionId: number; startedAt: number }

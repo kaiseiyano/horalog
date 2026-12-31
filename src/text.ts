@@ -27,9 +27,9 @@ export const text = {
 	// ---- /log ----
 	logJustStarted: (id: number) => `> **Error** | Session #${id} was started a moment ago. Run \`/log\` again to end it.`,
 
-	// ---- /break ----
+	// ---- /rest ----
 	breakNoSession: "> **Error** | No live session. Start one with `/log`.",
-	breakJustStarted: (id: number) => `> **Error** | Break was started a moment ago (session #${id}). Run \`/break\` again to end it.`,
+	breakJustStarted: (id: number) => `> **Error** | Break was started a moment ago (session #${id}). Run \`/rest\` again to end it.`,
 
 	// ---- /insert, /update, /delete ----
 	notFound: (id: number) => `> **Error** | Session #${id} not found.`,

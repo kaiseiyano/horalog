@@ -77,8 +77,8 @@ describe("/log", () => {
 		};
 
 		await step("2026-11-25T09:00", "log");
-		await step("2026-11-25T12:00", "break");
-		await step("2026-11-25T13:00", "break");
+		await step("2026-11-25T12:00", "rest");
+		await step("2026-11-25T13:00", "rest");
 		await step("2026-11-25T18:00", "log");
 
 		expect(colors).toEqual([CardColor.Active, CardColor.Resting, CardColor.Active, CardColor.Finished]);
@@ -97,7 +97,7 @@ describe("/log", () => {
 		const john = member("John Doe");
 		await logAt(deps, john, "2026-11-25T09:00");
 		deps.setNow("2026-11-25T12:00");
-		await send(deps, slash(john, "break"));
+		await send(deps, slash(john, "rest"));
 
 		await logAt(deps, john, "2026-11-25T12:30");
 		const [session] = await sessionsOf(john.id);
@@ -212,15 +212,15 @@ describe("/log", () => {
 		expect(unconfirmed).toMatchObject({ type: 5, content: undefined, removed: false });
 		expect(await sessionsOf(john.id)).toMatchObject([{ ended_at: jst("2026-11-25T10:00") }]);
 
-		const failed = await send(deps, slash(member("Taro"), "break")); // an error that cannot be delivered either
+		const failed = await send(deps, slash(member("Taro"), "rest")); // an error that cannot be delivered either
 		expect(failed).toMatchObject({ type: 5, content: undefined, removed: false });
 	});
 });
 
-describe("/break", () => {
+describe("/rest", () => {
 	it("explains that a session is needed first, and changes nothing", async () => {
 		const deps = makeDeps();
-		const outcome = await send(deps, slash(member("John Doe"), "break"));
+		const outcome = await send(deps, slash(member("John Doe"), "rest"));
 		expect(outcome).toMatchObject({
 			type: 5,
 			ephemeral: true,
@@ -236,7 +236,7 @@ describe("/break", () => {
 		await logAt(deps, john, "2026-11-25T09:00");
 		for (const at of ["2026-11-25T10:00", "2026-11-25T10:15", "2026-11-25T15:00"]) {
 			deps.setNow(at);
-			await send(deps, slash(john, "break"));
+			await send(deps, slash(john, "rest"));
 		}
 		expect(cardOf(deps)).toMatchObject({
 			fields: cardFields("05:45", "09:00 - ", "00:15", "10:00 - 10:15, 15:00 - "),
@@ -399,7 +399,7 @@ describe("/update", () => {
 		await logAt(deps, john, "2026-11-25T09:00");
 		for (const at of ["2026-11-25T10:00", "2026-11-25T10:30", "2026-11-25T15:00", "2026-11-25T16:00"]) {
 			deps.setNow(at);
-			await send(deps, slash(john, "break"));
+			await send(deps, slash(john, "rest"));
 		}
 		await logAt(deps, john, "2026-11-25T18:00");
 		const [{ id }] = await sessionsOf(john.id);

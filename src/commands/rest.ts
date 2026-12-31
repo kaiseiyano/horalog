@@ -4,8 +4,8 @@ import { text } from "../text";
 import { floorMin } from "../time";
 import { updateCard, type Command } from "./shared";
 
-/** /break: start a break in the live session, or end the live break. */
-export const breakCommand: Command = {
+/** /rest: start a break in the live session, or end the live break. */
+export const rest: Command = {
 	defer: true,
 	async run(deps, { actor }) {
 		const raw = deps.now();
