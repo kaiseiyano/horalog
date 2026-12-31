@@ -46,7 +46,7 @@ You need [Bun](https://bun.sh), a Cloudflare account, and permission to add a bo
 
 1. **Get the code.**
    ```sh
-   git clone <this repository's URL> horalog
+   git clone https://github.com/kaiseiyano/horalog.git horalog
    cd horalog
    bun install
    ```
