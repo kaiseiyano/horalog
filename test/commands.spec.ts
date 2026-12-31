@@ -4,7 +4,7 @@ import { commands } from "../src/commands";
 import { DiscordApiError } from "../src/discord/api";
 import { commandDefinitions } from "../src/discord/commands";
 import { text } from "../src/text";
-import { breaksOf, cardOf, jst, makeDeps, member, send, sessionsOf, slash, type Member, type TestDeps } from "./helpers";
+import { breaksOf, cardFields, cardOf, jst, makeDeps, member, send, sessionsOf, slash, type Member, type TestDeps } from "./helpers";
 
 /** Runs /log for `who` at the given JST time. */
 async function logAt(deps: TestDeps, who: Member, at: string) {
@@ -53,10 +53,11 @@ describe("/log", () => {
 
 		expect(deps.discord.callsOf("create")).toMatchObject([{ channelId: deps.config.cardChannelId }]);
 		expect(cardOf(deps)).toEqual({
-			title: "`John Doe (0.00h)`",
-			description: "`Status: Working`\n`Work: 00:00 (09:00 - )`\n`Rest: 00:00`",
-			color: CardColor.Working,
-			footer: { text: `#${session.id} · 2026-11-25` },
+			title: "**John Doe**  •  0.00h",
+			color: CardColor.Active,
+			fields: cardFields("00:00", "09:00 - ", "00:00"),
+			footer: { text: `#${session.id}  •  Status - Active` },
+			timestamp: "2026-11-25T00:00:00.000Z",
 		});
 		expect(session).toMatchObject({ started_at: jst("2026-11-25T09:00"), ended_at: null, message_id: "message-1" });
 	});
@@ -78,13 +79,14 @@ describe("/log", () => {
 		await step("2026-11-25T13:00", "break");
 		await step("2026-11-25T18:00", "log");
 
-		expect(colors).toEqual([CardColor.Working, CardColor.Resting, CardColor.Working, CardColor.Finished]);
+		expect(colors).toEqual([CardColor.Active, CardColor.Resting, CardColor.Active, CardColor.Finished]);
 		expect(removed).toEqual([true, true, true, true]); // only the card is left behind
 		expect(deps.discord.callsOf("create")).toHaveLength(1);
 		expect(deps.discord.callsOf("edit")).toHaveLength(3);
 		expect(cardOf(deps)).toMatchObject({
-			title: "`John Doe (8.00h)`",
-			description: "`Status: Finished`\n`Work: 08:00 (09:00 - 18:00)`\n`Rest: 01:00 (12:00 - 13:00)`",
+			title: "**John Doe**  •  8.00h",
+			fields: cardFields("08:00", "09:00 - 18:00", "01:00", "12:00 - 13:00"),
+			footer: { text: expect.stringContaining("Status - Finished") },
 		});
 	});
 
@@ -99,7 +101,10 @@ describe("/log", () => {
 		const [session] = await sessionsOf(john.id);
 		expect(session.ended_at).toBe(jst("2026-11-25T12:30"));
 		expect(await breaksOf(session.id)).toEqual([{ started_at: jst("2026-11-25T12:00"), ended_at: jst("2026-11-25T12:30") }]);
-		expect(cardOf(deps)?.description).toBe("`Status: Finished`\n`Work: 03:00 (09:00 - 12:30)`\n`Rest: 00:30 (12:00 - 12:30)`");
+		expect(cardOf(deps)).toMatchObject({
+			fields: cardFields("03:00", "09:00 - 12:30", "00:30", "12:00 - 12:30"),
+			footer: { text: expect.stringContaining("Status - Finished") },
+		});
 	});
 
 	it("each session gets its own message, and the month total carries over", async () => {
@@ -110,8 +115,8 @@ describe("/log", () => {
 		await logAt(deps, john, "2026-11-26T09:00");
 
 		expect(deps.discord.callsOf("create")).toHaveLength(2);
-		expect(cardOf(deps, "message-1")?.title).toBe("`John Doe (2.50h)`");
-		expect(cardOf(deps, "message-2")).toMatchObject({ title: "`John Doe (2.50h)`", color: CardColor.Working });
+		expect(cardOf(deps, "message-1")?.title).toBe("**John Doe**  •  2.50h");
+		expect(cardOf(deps, "message-2")).toMatchObject({ title: "**John Doe**  •  2.50h", color: CardColor.Active });
 	});
 
 	it("stores seconds floored to the minute, so the card always adds up", async () => {
@@ -121,20 +126,20 @@ describe("/log", () => {
 		await send(deps, slash(john, "log"));
 		deps.setNow(jst("2026-11-25T17:00") + 10);
 		await send(deps, slash(john, "log"));
-		expect(cardOf(deps)?.description).toContain("`Work: 08:00 (09:00 - 17:00)`");
+		expect(cardOf(deps)?.fields).toEqual(cardFields("08:00", "09:00 - 17:00", "00:00"));
 	});
 
 	it("uses the nickname, then the display name, then the username, and follows renames", async () => {
 		const deps = makeDeps();
 		const who = member("Nick", { globalName: "Global", username: "user" });
 		await logAt(deps, who, "2026-11-25T09:00");
-		expect(cardOf(deps)?.title).toBe("`Nick (0.00h)`");
+		expect(cardOf(deps)?.title).toBe("**Nick**  •  0.00h");
 
 		await logAt(deps, { ...who, nick: undefined }, "2026-11-25T10:00");
-		expect(cardOf(deps)?.title).toBe("`Global (1.00h)`");
+		expect(cardOf(deps)?.title).toBe("**Global**  •  1.00h");
 
 		await logAt(deps, { ...who, nick: undefined, globalName: undefined }, "2026-11-25T11:00");
-		expect(cardOf(deps, "message-2")?.title).toBe("`user (1.00h)`");
+		expect(cardOf(deps, "message-2")?.title).toBe("**user**  •  1.00h");
 	});
 
 	it("keeps the session and says so when Discord refuses the card", async () => {
@@ -155,7 +160,7 @@ describe("/log", () => {
 		// Once the bot can post, the next change brings the card into existence.
 		deps.discord.before.create = undefined;
 		await logAt(deps, john, "2026-11-25T10:00");
-		expect(cardOf(deps)?.description).toContain("`Status: Finished`");
+		expect(cardOf(deps)?.footer?.text).toContain("Status - Finished");
 	});
 
 	it("keeps the session and says so when Discord cannot be reached for the card", async () => {
@@ -232,7 +237,8 @@ describe("/break", () => {
 			await send(deps, slash(john, "break"));
 		}
 		expect(cardOf(deps)).toMatchObject({
-			description: "`Status: Resting`\n`Work: 05:45 (09:00 - )`\n`Rest: 00:15 (10:00 - 10:15 | 15:00 - )`",
+			fields: cardFields("05:45", "09:00 - ", "00:15", "10:00 - 10:15, 15:00 - "),
+			footer: { text: expect.stringContaining("Status - Resting") },
 			color: CardColor.Resting,
 		});
 	});
@@ -248,10 +254,11 @@ describe("/insert", () => {
 		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "> **Success** | Ran command request.", removed: true });
 		expect(session).toMatchObject({ started_at: jst("2026-11-25T09:00"), ended_at: jst("2026-11-25T18:00") });
 		expect(cardOf(deps)).toEqual({
-			title: "`John Doe (9.00h)`",
-			description: "`Status: Finished`\n`Work: 09:00 (09:00 - 18:00)`\n`Rest: 00:00`",
+			title: "**John Doe**  •  9.00h",
 			color: CardColor.Finished,
-			footer: { text: `#${session.id} · 2026-11-25` }, // the day it happened, not the day it was entered
+			fields: cardFields("09:00", "09:00 - 18:00", "00:00"),
+			footer: { text: `#${session.id}  •  Status - Finished` },
+			timestamp: "2026-11-25T00:00:00.000Z", // the day it happened, not the day it was entered
 		});
 	});
 
@@ -261,8 +268,8 @@ describe("/insert", () => {
 		await send(deps, slash(john, "insert", { start: "23:00", end: "1:00" }));
 		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-25T23:00"), ended_at: jst("2026-11-26T01:00") }]);
 		expect(cardOf(deps)).toMatchObject({
-			description: expect.stringContaining("`Work: 02:00 (23:00 - 01:00)`"),
-			footer: { text: expect.stringContaining("2026-11-25") },
+			fields: cardFields("02:00", "23:00 - 01:00", "00:00"),
+			timestamp: "2026-11-25T14:00:00.000Z",
 		});
 	});
 
@@ -274,7 +281,7 @@ describe("/insert", () => {
 
 		expect(await sessionsOf(manager.id)).toEqual([]);
 		expect(await sessionsOf(taro.id)).toMatchObject([{ id }]);
-		expect(cardOf(deps)?.title).toBe("`Taro Yamada (3.00h)`");
+		expect(cardOf(deps)?.title).toBe("**Taro Yamada**  •  3.00h");
 		const row = await deps.db.prepare(`SELECT created_by FROM sessions WHERE id = ?1`).bind(id).first("created_by");
 		expect(row).toBe(manager.id);
 	});
@@ -335,8 +342,8 @@ describe("/update", () => {
 		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-25T09:00"), ended_at: jst("2026-11-25T19:30") }]);
 		expect(deps.discord.callsOf("create")).toHaveLength(1);
 		expect(cardOf(deps)).toMatchObject({
-			title: "`John Doe (10.50h)`",
-			description: expect.stringContaining("`Work: 10:30 (09:00 - 19:30)`"),
+			title: "**John Doe**  •  10.50h",
+			fields: cardFields("10:30", "09:00 - 19:30", "00:00"),
 		});
 	});
 
@@ -348,7 +355,7 @@ describe("/update", () => {
 
 		await send(deps, slash(colleague, "update", { id, start: "2026-11-25 10:00" }));
 		expect(await sessionsOf(taro.id)).toMatchObject([{ started_at: jst("2026-11-25T10:00"), ended_at: jst("2026-11-25T18:00") }]);
-		expect(cardOf(deps)?.title).toBe("`Taro Yamada (8.00h)`");
+		expect(cardOf(deps)?.title).toBe("**Taro Yamada**  •  8.00h");
 		expect(await deps.db.prepare(`SELECT updated_by FROM sessions WHERE id = ?1`).bind(id).first("updated_by")).toBe(colleague.id);
 	});
 
@@ -361,7 +368,7 @@ describe("/update", () => {
 		deps.setNow("2026-11-26T10:00"); // two days later
 		await send(deps, slash(john, "update", { id, end: "18:00" }));
 		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-24T09:00"), ended_at: jst("2026-11-24T18:00") }]);
-		expect(cardOf(deps)).toMatchObject({ color: CardColor.Finished, title: "`John Doe (9.00h)`" });
+		expect(cardOf(deps)).toMatchObject({ color: CardColor.Finished, title: "**John Doe**  •  9.00h" });
 
 		// The person is free to start a new session.
 		await logAt(deps, john, "2026-11-26T10:05");
@@ -378,7 +385,10 @@ describe("/update", () => {
 		const outcome = await send(deps, slash(john, "update", { id, start: "9:00" }));
 		expect(outcome.removed).toBe(true);
 		expect(await sessionsOf(john.id)).toMatchObject([{ started_at: jst("2026-11-25T09:00"), ended_at: null }]);
-		expect(cardOf(deps)?.description).toBe("`Status: Working`\n`Work: 02:00 (09:00 - )`\n`Rest: 00:00`");
+		expect(cardOf(deps)).toMatchObject({
+			fields: cardFields("02:00", "09:00 - ", "00:00"),
+			footer: { text: expect.stringContaining("Status - Active") },
+		});
 	});
 
 	it("removes or shortens breaks that no longer fit, and the card shows what is left", async () => {
@@ -395,7 +405,10 @@ describe("/update", () => {
 		const outcome = await send(deps, slash(john, "update", { id, start: "10:15", end: "15:00" }));
 		expect(outcome.removed).toBe(true);
 		expect(await breaksOf(id)).toEqual([{ started_at: jst("2026-11-25T10:15"), ended_at: jst("2026-11-25T10:30") }]);
-		expect(cardOf(deps)?.description).toBe("`Status: Finished`\n`Work: 04:30 (10:15 - 15:00)`\n`Rest: 00:15 (10:15 - 10:30)`");
+		expect(cardOf(deps)).toMatchObject({
+			fields: cardFields("04:30", "10:15 - 15:00", "00:15", "10:15 - 10:30"),
+			footer: { text: expect.stringContaining("Status - Finished") },
+		});
 	});
 
 	it.each([
@@ -439,8 +452,9 @@ describe("/delete", () => {
 		expect(outcome).toMatchObject({ type: 5, ephemeral: true, content: "> **Success** | Ran command request.", removed: true });
 		expect(deps.discord.messages.size).toBe(2); // nothing was removed from the channel
 		expect(cardOf(deps, "message-2")).toMatchObject({
-			title: "`John Doe (3.00h)`",
-			description: "`Status: Deleted`\n`Work: 09:00 (09:00 - 18:00)`\n`Rest: 00:00`",
+			title: "**John Doe**  •  3.00h",
+			fields: cardFields("09:00", "09:00 - 18:00", "00:00"),
+			footer: { text: expect.stringContaining("Status - Deleted") },
 			color: CardColor.Deleted,
 		});
 
@@ -468,7 +482,7 @@ describe("/delete", () => {
 
 		deps.setNow("2026-11-25T09:30");
 		await send(deps, slash(colleague, "delete", { id })); // anyone may delete
-		expect(cardOf(deps)).toMatchObject({ description: expect.stringContaining("`Status: Deleted`"), color: CardColor.Deleted });
+		expect(cardOf(deps)).toMatchObject({ footer: { text: expect.stringContaining("Status - Deleted") }, color: CardColor.Deleted });
 
 		const next = await logAt(deps, john, "2026-11-25T09:40");
 		expect(next.removed).toBe(true);

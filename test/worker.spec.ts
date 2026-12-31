@@ -122,8 +122,8 @@ describe("worker", () => {
 		]);
 		const [card, confirmation, removal] = outbound;
 		expect(card.authorization).toBe(`Bot ${env.DISCORD_BOT_TOKEN}`);
-		expect(card.body.embeds[0].title).toBe("`John Doe (0.00h)`");
-		expect(card.body.embeds[0].description).toContain("`Status: Working`");
+		expect(card.body.embeds[0].title).toBe("**John Doe**  •  0.00h");
+		expect(card.body.embeds[0].footer.text).toContain("Status - Active");
 		expect(card.body.allowed_mentions).toEqual({ parse: [] });
 		expect(confirmation.authorization).toBeNull();
 		expect(confirmation.body).toEqual({ content: "> **Success** | Ran command request.", allowed_mentions: { parse: [] } });

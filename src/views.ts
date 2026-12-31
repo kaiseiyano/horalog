@@ -4,8 +4,7 @@ import type { ListRow, Totals } from "./repo";
 import { fmtDuration, fmtHours, fmtMonthDay, fmtTime } from "./time";
 
 /**
- * The /summary and /list replies. Same visual language as the session card: one grey embed whose
- * lines are inline code. People are shown as mentions outside the code, where Discord renders them.
+ * The /summary and /list replies: one grey embed whose lines are inline code. People are shown as mentions outside the code, where Discord renders them.
  */
 
 /** Discord's limit for an embed description. */

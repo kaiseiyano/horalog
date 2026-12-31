@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { syncCard } from "../src/card";
 import { DiscordApiError, DiscordErrorCode } from "../src/discord/api";
 import { deleteSession, insertSession, toggleBreak, toggleLog, upsertUser } from "../src/repo";
-import { jst, makeDeps, sessionsOf, uid } from "./helpers";
+import { cardFields, jst, makeDeps, sessionsOf, uid } from "./helpers";
 
 /** A promise plus the function that resolves it, for holding a fake Discord call open. */
 function gate() {
@@ -11,7 +11,7 @@ function gate() {
 	return { wait, open };
 }
 
-const statusLine = (body: { embeds?: { description?: string }[] } | undefined) => body?.embeds?.[0]?.description?.split("\n")[0];
+const statusOf = (body: { embeds?: { footer?: { text: string } }[] } | undefined) => body?.embeds?.[0]?.footer?.text.split("Status - ")[1];
 
 async function liveSession(deps: ReturnType<typeof makeDeps>, at = "2026-11-25T09:00") {
 	const user = uid();
@@ -29,8 +29,9 @@ describe("syncCard", () => {
 		expect(deps.discord.calls).toHaveLength(1);
 		expect(deps.discord.calls[0]).toMatchObject({ op: "create", channelId: deps.config.cardChannelId });
 		expect(deps.discord.calls[0].body.embeds?.[0]).toMatchObject({
-			title: "`John Doe (0.00h)`",
-			description: "`Status: Working`\n`Work: 00:00 (09:00 - )`\n`Rest: 00:00`",
+			title: "**John Doe**  •  0.00h",
+			fields: cardFields("00:00", "09:00 - ", "00:00"),
+			footer: { text: expect.stringContaining("Status - Active") },
 		});
 		expect((await sessionsOf(user))[0].message_id).toBe("message-1");
 	});
@@ -54,8 +55,9 @@ describe("syncCard", () => {
 			["edit", "message-1"],
 		]);
 		expect(deps.discord.messages.get("message-1")?.embeds?.[0]).toMatchObject({
-			title: "`John Doe (3.00h)`", // the finished session now counts towards the month
-			description: "`Status: Finished`\n`Work: 03:00 (09:00 - 18:00)`\n`Rest: 06:00 (12:00 - 18:00)`",
+			title: "**John Doe**  •  3.00h", // the finished session now counts towards the month
+			fields: cardFields("03:00", "09:00 - 18:00", "06:00", "12:00 - 18:00"),
+			footer: { text: expect.stringContaining("Status - Finished") },
 		});
 	});
 
@@ -80,7 +82,7 @@ describe("syncCard", () => {
 		expect(await first).toBe("synced");
 
 		expect(deps.discord.callsOf("create")).toHaveLength(1);
-		expect(statusLine(deps.discord.messages.get("message-1"))).toBe("`Status: Resting`");
+		expect(statusOf(deps.discord.messages.get("message-1"))).toBe("Resting");
 	});
 
 	it("an edit that lands late with old content is corrected by the request that sent it", async () => {
@@ -101,21 +103,17 @@ describe("syncCard", () => {
 		const resting = syncCard(deps, sessionId);
 		await reachedEdit.wait;
 
-		// Meanwhile the break ends and that edit (showing Working) goes straight through.
+		// Meanwhile the break ends and that edit (showing Active) goes straight through.
 		await toggleBreak(deps.db, user, jst("2026-11-25T12:00"), jst("2026-11-25T12:00"));
 		expect(await syncCard(deps, sessionId)).toBe("synced");
-		expect(statusLine(deps.discord.messages.get("message-1"))).toBe("`Status: Working`");
+		expect(statusOf(deps.discord.messages.get("message-1"))).toBe("Active");
 
 		// Now the stale edit lands on top of it...
 		slowEdit.open();
 		expect(await resting).toBe("synced");
 		// ...and the slow request notices the session moved on and writes the current state again.
-		expect(statusLine(deps.discord.messages.get("message-1"))).toBe("`Status: Working`");
-		expect(deps.discord.callsOf("edit").map((call) => statusLine(call.body))).toEqual([
-			"`Status: Working`",
-			"`Status: Resting`",
-			"`Status: Working`",
-		]);
+		expect(statusOf(deps.discord.messages.get("message-1"))).toBe("Active");
+		expect(deps.discord.callsOf("edit").map((call) => statusOf(call.body))).toEqual(["Active", "Resting", "Active"]);
 	});
 
 	it("posts a replacement when the message was deleted by hand", async () => {
@@ -174,8 +172,8 @@ describe("syncCard", () => {
 		await syncCard(deps, posted);
 		await deleteSession(deps.db, { id: posted, actorId: user, now: jst("2026-11-25T19:00"), raw: jst("2026-11-25T19:00") });
 		expect(await syncCard(deps, posted)).toBe("synced");
-		expect(statusLine(deps.discord.messages.get("message-1"))).toBe("`Status: Deleted`");
-		expect(deps.discord.messages.get("message-1")?.embeds?.[0].title).toBe("`John Doe (0.00h)`");
+		expect(statusOf(deps.discord.messages.get("message-1"))).toBe("Deleted");
+		expect(deps.discord.messages.get("message-1")?.embeds?.[0].title).toBe("**John Doe**  •  0.00h");
 
 		const neverPosted = await insert("2026-11-25T13:00", "2026-11-25T14:00");
 		await deleteSession(deps.db, { id: neverPosted, actorId: user, now: jst("2026-11-25T19:00"), raw: jst("2026-11-25T19:00") });

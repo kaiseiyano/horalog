@@ -2,14 +2,15 @@ import type { APIEmbed } from "discord-api-types/v10";
 import type { Deps } from "./deps";
 import { DiscordApiError, DiscordErrorCode } from "./discord/api";
 import { claimCard, forgetCardMessage, getRev, loadCardRecord, releaseCardClaim, saveCardMessage, type CardRecord } from "./repo";
-import { floorMin, fmtDate, fmtDuration, fmtHours, fmtTime } from "./time";
+import { floorMin, fmtDuration, fmtHours, fmtTime } from "./time";
 
 /**
  * The session card: the one Discord message that represents a session.
+ * The spacing in its texts (double spaces around bullets, the gap after the first column) is part of the design.
  */
 
 export const CardColor = {
-	Working: 0xb3ff00,
+	Active: 0xb3ff00,
 	Resting: 0x00d5ff,
 	Finished: 0xc5c6ca,
 	Deleted: 0xed4245,
@@ -17,7 +18,7 @@ export const CardColor = {
 
 export type CardStatus = keyof typeof CardColor;
 
-/** Names go inside inline code in the title, so they must not contain backticks or line breaks. */
+/** A display name as one short line without backticks. */
 export function cleanName(name: string): string {
 	const cleaned = name.replace(/`/g, "'").replace(/\s+/g, " ").trim().slice(0, 64);
 	return cleaned === "" ? "Unknown" : cleaned;
@@ -26,7 +27,7 @@ export function cleanName(name: string): string {
 export function cardStatus(record: Pick<CardRecord, "session" | "breaks">): CardStatus {
 	if (record.session.deleted_at !== null) return "Deleted";
 	if (record.session.ended_at !== null) return "Finished";
-	return record.breaks.some((b) => b.ended_at === null) ? "Resting" : "Working";
+	return record.breaks.some((b) => b.ended_at === null) ? "Resting" : "Active";
 }
 
 /** Seconds worked and rested. For a live session both run up to `now`; a live break counts as rest. */
@@ -36,20 +37,49 @@ export function workAndRest(record: Pick<CardRecord, "session" | "breaks">, now:
 	return { work: Math.max(0, end - record.session.started_at - rest), rest };
 }
 
+/** Discord's limit for the value of one embed field. */
+const FIELD_VALUE_LIMIT = 1024;
+
+/** Discord refuses an empty field value, so a session without breaks gets an invisible character. */
+const BLANK = "\u200b";
+
+/** Italic markers around spaces: Discord draws them as a gap, which keeps the two columns apart. */
+const COLUMN_GAP = "_     _";
+
+/** Names are shown as text, so anything Discord would read as formatting is escaped. */
+const escapeMarkdown = (s: string): string => s.replace(/[\\*_~|`<>[\]()]/g, "\\$&");
+
+const fmtSpan = (start: number, end: number | null): string => `${fmtTime(start)} - ${end === null ? "" : fmtTime(end)}`;
+
+/** "16:03 - 16:32, 19:12 - 19:55". If they do not all fit in a field, the oldest are left out. */
+function fmtBreaks(breaks: CardRecord["breaks"]): string {
+	if (breaks.length === 0) return BLANK;
+	const spans = breaks.map((b) => fmtSpan(b.started_at, b.ended_at));
+	const all = spans.join(", ");
+	if (all.length <= FIELD_VALUE_LIMIT) return all;
+	while (`…, ${spans.join(", ")}`.length > FIELD_VALUE_LIMIT) spans.shift();
+	return `…, ${spans.join(", ")}`;
+}
+
 export function renderCard(record: CardRecord, now: number): APIEmbed {
 	const { session, breaks } = record;
 	const status = cardStatus(record);
 	const { work, rest } = workAndRest(record, now);
 
-	const span = `${fmtTime(session.started_at)} - ${session.ended_at === null ? "" : fmtTime(session.ended_at)}`;
-	const breakSpans = breaks.map((b) => `${fmtTime(b.started_at)} - ${b.ended_at === null ? "" : fmtTime(b.ended_at)}`);
-	const restLine = breakSpans.length > 0 ? `${fmtDuration(rest)} (${breakSpans.join(" | ")})` : fmtDuration(rest);
-
 	return {
-		title: `\`${cleanName(record.name ?? "")} (${fmtHours(record.monthSeconds)})\``,
-		description: [`\`Status: ${status}\``, `\`Work: ${fmtDuration(work)} (${span})\``, `\`Rest: ${restLine}\``].join("\n"),
+		title: `**${escapeMarkdown(cleanName(record.name ?? ""))}**  •  ${fmtHours(record.monthSeconds)}`,
 		color: CardColor[status],
-		footer: { text: `#${session.id} · ${fmtDate(session.started_at)}` },
+		fields: [
+			{
+				name: `Active  -  ${fmtDuration(work)}${COLUMN_GAP}`,
+				value: `-# ${fmtSpan(session.started_at, session.ended_at)}`,
+				inline: true,
+			},
+			{ name: `Resting  -  ${fmtDuration(rest)}`, value: `-# ${fmtBreaks(breaks)}`, inline: true },
+		],
+		footer: { text: `#${session.id}  •  Status - ${status}` },
+		// Discord draws this after the footer, in each reader's own time zone ("Today at 9:00 AM").
+		timestamp: new Date(session.started_at * 1000).toISOString(),
 	};
 }
 

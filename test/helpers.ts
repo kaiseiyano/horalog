@@ -210,3 +210,9 @@ export async function send(deps: TestDeps, interaction: APIInteraction): Promise
 
 /** The card as it currently looks in the fake Discord. */
 export const cardOf = (deps: TestDeps, messageId = "message-1"): APIEmbed | undefined => deps.discord.messages.get(messageId)?.embeds?.[0];
+
+/** The two columns a card should show. Without breaks the second one is an invisible character. */
+export const cardFields = (work: string, span: string, rest: string, breaks = "\u200b"): APIEmbed["fields"] => [
+	{ name: `Active - ${work}_     _`, value: span, inline: true },
+	{ name: `Resting - ${rest}`, value: breaks, inline: true },
+];
