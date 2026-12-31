@@ -1,6 +1,6 @@
-# horalog
+# Horalog
 
-A Discord bot for tracking working time. It runs as a Cloudflare Worker that Discord calls for every slash command, and stores sessions in D1. You host it yourself: one deployment serves one Discord server, on your own Cloudflare account.
+Lightweight Discord bot for tracking work hours across individuals and teams, self-hosted on Cloudflare.
 
 > **All times are JST (UTC+9).** The time zone is not configurable yet.
 
