@@ -149,7 +149,7 @@ describe("worker", () => {
 	it("answers /summary inline without calling Discord", async () => {
 		const fetchSpy = vi.spyOn(globalThis, "fetch");
 		const john = member("John Doe");
-		const response = await call(await signed(slash(john, "summary", { date: "2026-11" })));
+		const response = await call(await signed(slash(john, "summary", { date: "2026-11", target: `<@${john.id}>` })));
 		const body = (await response.json()) as {
 			type: number;
 			data: { flags?: number; embeds: { title: string; fields: { name: string; value: string }[] }[] };

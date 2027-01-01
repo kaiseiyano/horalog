@@ -461,7 +461,7 @@ describe("/delete", () => {
 			color: CardColor.Deleted,
 		});
 
-		const summary = await send(deps, slash(john, "summary"));
+		const summary = await send(deps, slash(john, "summary", { target: `<@${john.id}>` }));
 		expect(summary.embed?.fields).toEqual([{ name: "John Doe", value: "-# 3.00h", inline: true }]);
 		expect(kept).not.toBe(gone);
 	});
@@ -495,21 +495,60 @@ describe("/delete", () => {
 });
 
 describe("/summary", () => {
-	it("answers inline and privately, for the caller and the current month by default", async () => {
-		const deps = makeDeps("2026-11-26T10:00");
-		const john = member("John Doe");
-		await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 18:00");
-		await inserted(deps, john, "2026-11-25 09:00", "2026-11-25 12:30");
-		await inserted(deps, john, "2026-10-30 09:00", "2026-10-30 12:00"); // last month
+	// Tests in this file share a database, so the ones about everyone each use a year no other test touches.
+	it("answers inline and privately, for everyone with a session in the current month by default, most hours first", async () => {
+		const deps = makeDeps("2031-11-26T10:00");
+		const [john, taro, hana, ken, yui] = ["John Doe", "Taro", "Hana", "Ken", "Yui"].map((name) => member(name));
+		await inserted(deps, john, "2031-11-24 09:00", "2031-11-24 18:00");
+		await inserted(deps, john, "2031-11-25 09:00", "2031-11-25 12:30");
+		await inserted(deps, john, "2031-10-30 09:00", "2031-10-30 12:00"); // last month
+		await inserted(deps, taro, "2031-11-24 06:00", "2031-11-24 20:00");
+		await logAt(deps, hana, "2031-11-26T09:00"); // only a live session, which is not counted yet
+		await inserted(deps, ken, "2031-10-30 09:00", "2031-10-30 12:00"); // nothing this month
+		await send(deps, slash(yui, "delete", { id: await inserted(deps, yui, "2031-11-24 09:00", "2031-11-24 18:00") }));
+		deps.setNow("2031-11-26T10:00");
 		const callsBefore = deps.discord.calls.length;
 
-		const outcome = await send(deps, slash(john, "summary"));
+		const outcome = await send(deps, slash(ken, "summary"));
 		expect(outcome).toMatchObject({ status: 200, type: 4, ephemeral: true });
 		expect(outcome.embed).toEqual({
-			title: "Summary  •  2026-11",
-			fields: [{ name: "John Doe", value: "-# 12.50h", inline: true }],
+			title: "Summary  •  2031-11",
+			fields: [
+				{ name: "Taro", value: "-# 14.00h", inline: true },
+				{ name: "John Doe", value: "-# 12.50h", inline: true },
+				{ name: "Hana", value: "-# 0.00h", inline: true },
+			],
 		});
 		expect(deps.discord.calls).toHaveLength(callsBefore); // a read needs no Discord call at all
+	});
+
+	it("shows the 25 people with the most hours when there are more, and says so", async () => {
+		const deps = makeDeps("2032-06-30T10:00");
+		const crowd = Array.from({ length: 120 }, (_, i) => member(`Person ${i}`)); // more than D1 allows as parameters
+		const start = jst("2032-06-01T00:00");
+		await deps.db.batch(
+			crowd.map((who, i) =>
+				deps.db
+					.prepare(
+						`INSERT INTO sessions (user_id, started_at, ended_at, created_by, updated_by, created_at, updated_at)
+						 VALUES (?1, ?2, ?3, ?1, ?1, 0, 0)`,
+					)
+					.bind(who.id, start, start + (i + 1) * 360),
+			),
+		);
+
+		const { embed } = await send(deps, slash(crowd[0], "summary"));
+		expect(embed?.fields).toHaveLength(25);
+		expect(embed?.fields?.[0].value).toBe(`12.00h  •  <@${crowd[119].id}>`);
+		expect(embed?.fields?.[24].value).toBe(`9.60h  •  <@${crowd[95].id}>`);
+		expect(embed?.footer?.text).toBe("Showing the 25 with the most hours, of 120 people. Use target to see others.");
+	});
+
+	it("says so when nobody has a session in the period", async () => {
+		const deps = makeDeps("2033-01-15T10:00");
+		const outcome = await send(deps, slash(member("John Doe"), "summary"));
+		expect(outcome).toMatchObject({ type: 4, ephemeral: true });
+		expect(outcome.embed).toEqual({ title: "Summary  •  2033-01", description: "No sessions in this period." });
 	});
 
 	it("shows the result to the channel only when asked to, and never an error", async () => {
@@ -534,7 +573,7 @@ describe("/summary", () => {
 		await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 18:00");
 		await inserted(deps, john, "2026-10-30 09:00", "2026-10-30 12:00");
 
-		const of = async (date: string) => (await send(deps, slash(john, "summary", { date }))).embed;
+		const of = async (date: string) => (await send(deps, slash(john, "summary", { date, target: `<@${john.id}>` }))).embed;
 		expect(await of("2026")).toMatchObject({ title: "Summary  •  2026", fields: [{ value: "-# 12.00h" }] });
 		expect(await of("2026-10")).toMatchObject({ title: "Summary  •  2026-10", fields: [{ value: "-# 3.00h" }] });
 		expect(await of("2026-11-24")).toMatchObject({ title: "Summary  •  2026-11-24", fields: [{ value: "-# 9.00h" }] });

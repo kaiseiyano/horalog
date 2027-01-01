@@ -22,8 +22,12 @@ const totalsText = (totals: Totals): string =>
  * One column per person with their hours from finished sessions, three to a row. `totals` is in display order.
  * Field names cannot render mentions, so people are shown by name. Someone the bot has never seen has no
  * name to show, so their mention goes next to the hours, where Discord does render it.
+ * `people` is how many there are in all; when that is more than are in `totals`, a note says so.
  */
-export function renderSummary(label: string, totals: Map<string, Totals>, names: Map<string, string>): APIEmbed {
+export function renderSummary(label: string, totals: Map<string, Totals>, names: Map<string, string>, people = totals.size): APIEmbed {
+	const title = `Summary  •  ${label}`;
+	if (totals.size === 0) return { title, description: "No sessions in this period." };
+
 	const fields = [...totals].map(([userId, t]) => {
 		const name = names.get(userId);
 		const hours = fmtHours(t.workSeconds);
@@ -36,7 +40,12 @@ export function renderSummary(label: string, totals: Map<string, Totals>, names:
 	// Discord stretches a last row of two across the full width; an empty third column keeps it under the rows above.
 	if (fields.length > 3 && fields.length % 3 === 2) fields.push({ name: BLANK, value: BLANK, inline: true });
 
-	return { title: `Summary  •  ${label}`, fields };
+	if (people <= totals.size) return { title, fields };
+	return {
+		title,
+		fields,
+		footer: { text: `Showing the ${totals.size} with the most hours, of ${people} people. Use target to see others.` },
+	};
 }
 
 /**

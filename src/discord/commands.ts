@@ -17,11 +17,11 @@ const date: APIApplicationCommandOption = {
 	description: "YYYY, YYYY-MM or YYYY-MM-DD (JST). Default: this month.",
 };
 
-const targets: APIApplicationCommandOption = {
+const targets = (byDefault: string): APIApplicationCommandOption => ({
 	type: ApplicationCommandOptionType.String,
 	name: "target",
-	description: "Whose sessions: mention one or more people with @. Default: you.",
-};
+	description: `Whose sessions: mention one or more people with @. Default: ${byDefault}.`,
+});
 
 const isPublic: APIApplicationCommandOption = {
 	type: ApplicationCommandOptionType.Boolean,
@@ -52,8 +52,8 @@ const command = (
 export const commandDefinitions: RESTPostAPIChatInputApplicationCommandsJSONBody[] = [
 	command("log", "Start a work session, or end the one you are in."),
 	command("rest", "Start a break in your session, or end the break you are on."),
-	command("summary", "Hours worked in a period.", [date, targets, isPublic]),
-	// command("list", "Sessions in a period, with their ids.", [date, targets]),
+	command("summary", "Hours worked in a period.", [date, targets("everyone"), isPublic]),
+	// command("list", "Sessions in a period, with their ids.", [date, targets("you")]),
 	command("insert", "Add a finished session by hand.", [
 		{
 			type: ApplicationCommandOptionType.String,
