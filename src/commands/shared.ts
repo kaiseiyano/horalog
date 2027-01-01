@@ -27,8 +27,8 @@ export type Command =
 	 * a generic confirmation that is removed after a few seconds; the session card shows the result.
 	 */
 	| { defer: true; run: Run<void> }
-	/** Read-only commands answer inline, and the reply is the answer. `public` answers are shown to the whole channel. */
-	| { defer: false; public: boolean; run: Run<Reply> };
+	/** Read-only commands answer inline, and the reply is the answer. It is private unless the person sets the `public` option. */
+	| { defer: false; run: Run<Reply> };
 
 /**
  * Brings a session's card up to date after a change. The confirmation is generic and the card is

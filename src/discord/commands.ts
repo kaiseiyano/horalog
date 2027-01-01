@@ -23,6 +23,12 @@ const targets: APIApplicationCommandOption = {
 	description: "Whose sessions: mention one or more people with @. Default: you.",
 };
 
+const isPublic: APIApplicationCommandOption = {
+	type: ApplicationCommandOptionType.Boolean,
+	name: "public",
+	description: "Show the result to everyone in this channel. Default: only you.",
+};
+
 const sessionId: APIApplicationCommandOption = {
 	type: ApplicationCommandOptionType.Integer,
 	name: "id",
@@ -46,7 +52,7 @@ const command = (
 export const commandDefinitions: RESTPostAPIChatInputApplicationCommandsJSONBody[] = [
 	command("log", "Start a work session, or end the one you are in."),
 	command("rest", "Start a break in your session, or end the break you are on."),
-	command("summary", "Hours worked in a period.", [date, targets]),
+	command("summary", "Hours worked in a period.", [date, targets, isPublic]),
 	// command("list", "Sessions in a period, with their ids.", [date, targets]),
 	command("insert", "Add a finished session by hand.", [
 		{

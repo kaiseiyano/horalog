@@ -2,7 +2,7 @@ import { ApplicationCommandType, InteractionResponseType, InteractionType, Messa
 import { commands } from "./commands";
 import type { CommandContext, Reply } from "./commands/shared";
 import type { Deps } from "./deps";
-import { invoker, type CommandInteraction } from "./discord/interaction";
+import { booleanOption, invoker, type CommandInteraction } from "./discord/interaction";
 import { UserError } from "./errors";
 import { text } from "./text";
 
@@ -78,9 +78,9 @@ export async function handleInteraction(
 
 	const ctx: CommandContext = { interaction, actor };
 
-	// read-only commands answer inline: the reply is the answer. Errors are private even when the answer is public.
+	// read-only commands answer inline: the reply is the answer, private unless `public` is set. Errors are always private.
 	if (!command.defer) {
-		const answer = command.public ? visible : ephemeral;
+		const answer = booleanOption(interaction, "public") ? visible : ephemeral;
 		return command.run(deps, ctx).then(answer, (error) => ephemeral(failure(ctx, error)));
 	}
 
