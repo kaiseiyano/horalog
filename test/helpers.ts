@@ -138,7 +138,7 @@ export interface Member {
 
 export const member = (nick: string, extra: Partial<Member> = {}): Member => ({ id: uid(), nick, ...extra });
 
-type OptionValue = string | number | Member;
+type OptionValue = string | number | boolean | Member;
 
 /** A slash-command interaction as Discord would send it for `who` running `/name` in the test server. */
 export function slash(
@@ -157,6 +157,7 @@ export function slash(
 	const apiOptions = Object.entries(options).map(([optionName, value]) => {
 		if (typeof value === "string") return { name: optionName, type: ApplicationCommandOptionType.String, value };
 		if (typeof value === "number") return { name: optionName, type: ApplicationCommandOptionType.Integer, value };
+		if (typeof value === "boolean") return { name: optionName, type: ApplicationCommandOptionType.Boolean, value };
 		resolved.users[value.id] = apiUser(value);
 		resolved.members[value.id] = { nick: value.nick ?? null };
 		return { name: optionName, type: ApplicationCommandOptionType.User, value: value.id };

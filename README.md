@@ -21,24 +21,25 @@ Active - 08:00      Resting - 01:00
 
 ## Commands
 
-| Command                          | What it does                                                                     |
-| -------------------------------- | -------------------------------------------------------------------------------- |
-| `/log`                           | Starts a session, or ends the one you are in (and its break, if you are on one). |
-| `/rest`                          | Starts a break in your live session, or ends the break you are on.               |
-| `/summary [date] [target]`       | Hours worked, per person.                                                        |
-| `/insert <start> <end> [target]` | Adds a finished session by hand.                                                 |
-| `/update <id> [start] [end]`     | Changes a session's start or end. Giving an end to a live session finishes it.   |
-| `/delete <id>`                   | Deletes a session. Its message stays, marked as deleted.                         |
+| Command                             | What it does                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| `/log`                              | Starts a session, or ends the one you are in (and its break, if you are on one). |
+| `/rest`                             | Starts a break in your live session, or ends the break you are on.               |
+| `/summary [date] [target] [public]` | Hours worked, per person.                                                        |
+| `/insert <start> <end> [target]`    | Adds a finished session by hand.                                                 |
+| `/update <id> [start] [end]`        | Changes a session's start or end. Giving an end to a live session finishes it.   |
+| `/delete <id>`                      | Deletes a session. Its message stays, marked as deleted.                         |
 
 - **`date`** is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Default: the current month. A session counts towards the day and month it started in.
 - **`target`** on `/summary` is one or more @mentions typed into the option, for example `target:@John @Taro`. Default: you. On `/insert` it is a single user picked from Discord's list.
+- **`public`** on `/summary` shows the result to everyone in the channel when set to `True`. Default: only you see it. Errors are always private.
 - **`start` / `end`** are `YYYY-MM-DD HH:mm`, or just `HH:mm`. A bare `HH:mm` means: for an inserted start, the most recent such time; for a changed start, the one nearest the current start; for any end, the first one after the start. The session message shows the times it settled on.
 - Times are kept to the minute.
 - Sessions of one person cannot overlap, cannot be in the future, and cannot be longer than 24 hours when entered by hand.
 - Totals count finished sessions only.
 - Anyone can insert, update or delete anyone's sessions. Who did it is stored with the session and written to the Worker's logs.
 - A command that works answers `> **Success** | ...`, which disappears after a few seconds: the session message shows the result. A failure is answered with `> **Error** | ...`, which stays. `/summary` answers with its result.
-- `/summary` posts its result in the channel it was run in, for everyone to see. All other replies, and all errors, are only visible to the person who ran the command. The session messages are public.
+- Replies are only visible to the person who ran the command, except a `/summary` with `public:True`. The session messages are public.
 
 ## Setup
 

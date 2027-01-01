@@ -35,6 +35,11 @@ export function integerOption(interaction: CommandInteraction, name: string): nu
 	return found?.type === ApplicationCommandOptionType.Integer ? found.value : undefined;
 }
 
+export function booleanOption(interaction: CommandInteraction, name: string): boolean | undefined {
+	const found = option(interaction, name);
+	return found?.type === ApplicationCommandOptionType.Boolean ? found.value : undefined;
+}
+
 /** A user picked with Discord's user picker, with the name Discord resolved for them. */
 export function userOption(interaction: CommandInteraction, name: string): (Person & { bot: boolean }) | undefined {
 	const found = option(interaction, name);

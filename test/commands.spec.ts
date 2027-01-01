@@ -1,3 +1,4 @@
+import { ApplicationCommandOptionType } from "discord-api-types/v10";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CardColor } from "../src/card";
 import { commands } from "../src/commands";
@@ -494,7 +495,7 @@ describe("/delete", () => {
 });
 
 describe("/summary", () => {
-	it("answers inline and publicly, for the caller and the current month by default", async () => {
+	it("answers inline and privately, for the caller and the current month by default", async () => {
 		const deps = makeDeps("2026-11-26T10:00");
 		const john = member("John Doe");
 		await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 18:00");
@@ -503,12 +504,28 @@ describe("/summary", () => {
 		const callsBefore = deps.discord.calls.length;
 
 		const outcome = await send(deps, slash(john, "summary"));
-		expect(outcome).toMatchObject({ status: 200, type: 4, ephemeral: false });
+		expect(outcome).toMatchObject({ status: 200, type: 4, ephemeral: true });
 		expect(outcome.embed).toEqual({
 			title: "Summary  •  2026-11",
 			fields: [{ name: "John Doe", value: "-# 12.50h", inline: true }],
 		});
 		expect(deps.discord.calls).toHaveLength(callsBefore); // a read needs no Discord call at all
+	});
+
+	it("shows the result to the channel only when asked to, and never an error", async () => {
+		const deps = makeDeps("2026-11-26T10:00");
+		const john = member("John Doe");
+		const shared = await send(deps, slash(john, "summary", { public: true }));
+		expect(shared).toMatchObject({ type: 4, ephemeral: false, embed: { title: "Summary  •  2026-11" } });
+		expect(await send(deps, slash(john, "summary", { public: false }))).toMatchObject({ type: 4, ephemeral: true });
+		const refused = await send(deps, slash(john, "summary", { public: true, target: "everyone" }));
+		expect(refused).toMatchObject({ type: 4, ephemeral: true, content: text.badTarget });
+	});
+
+	it("offers `public` as an optional setting", () => {
+		const option = commandDefinitions.find((c) => c.name === "summary")?.options?.find((o) => o.name === "public");
+		expect(option).toMatchObject({ type: ApplicationCommandOptionType.Boolean });
+		expect(option?.required).not.toBe(true);
 	});
 
 	it("takes a year, a month or a day", async () => {

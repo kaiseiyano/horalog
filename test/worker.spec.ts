@@ -156,7 +156,7 @@ describe("worker", () => {
 		};
 
 		expect(body.type).toBe(4);
-		expect(body.data.flags).toBeUndefined(); // not ephemeral: the channel sees it
+		expect(body.data.flags).toBe(64); // ephemeral: only the caller sees it
 		expect(body.data.embeds[0]).toMatchObject({ title: "Summary  •  2026-11", fields: [{ name: "John Doe", value: "-# 0.00h" }] });
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
