@@ -494,7 +494,7 @@ describe("/delete", () => {
 });
 
 describe("/summary", () => {
-	it("answers inline and publicly, for the caller and the current month by default", async () => {
+	it("answers inline and privately, for the caller and the current month by default", async () => {
 		const deps = makeDeps("2026-11-26T10:00");
 		const john = member("John Doe");
 		await inserted(deps, john, "2026-11-24 09:00", "2026-11-24 18:00");
@@ -503,7 +503,7 @@ describe("/summary", () => {
 		const callsBefore = deps.discord.calls.length;
 
 		const outcome = await send(deps, slash(john, "summary"));
-		expect(outcome).toMatchObject({ status: 200, type: 4, ephemeral: false });
+		expect(outcome).toMatchObject({ status: 200, type: 4, ephemeral: true });
 		expect(outcome.embed).toEqual({
 			title: "Summary  •  2026-11",
 			fields: [{ name: "John Doe", value: "-# 12.50h", inline: true }],
