@@ -50,12 +50,12 @@ export function validateRange(start: number, end: number | null, now: number): v
 }
 
 /** D1 allows 100 bound parameters per query; 25 people is also what fits comfortably in one embed. */
-const MAX_TARGETS = 25;
+export const MAX_TARGETS = 25;
 
-/** The people a /summary or /list is about: everyone mentioned in `target`, or the caller. */
-export function resolveTargets(ctx: CommandContext): string[] {
+/** The people mentioned in the `target` option, or undefined when it was not given. */
+export function mentionedTargets(ctx: CommandContext): string[] | undefined {
 	const input = stringOption(ctx.interaction, "target");
-	if (input === undefined) return [ctx.actor.id];
+	if (input === undefined) return undefined;
 	const ids = parseMentions(input);
 	if (ids.length === 0) throw new UserError(text.badTarget);
 	if (ids.length > MAX_TARGETS) throw new UserError(text.tooManyTargets(MAX_TARGETS));

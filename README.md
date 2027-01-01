@@ -31,7 +31,7 @@ Active - 08:00      Resting - 01:00
 | `/delete <id>`                      | Deletes a session. Its message stays, marked as deleted.                         |
 
 - **`date`** is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Default: the current month. A session counts towards the day and month it started in.
-- **`target`** on `/summary` is one or more @mentions typed into the option, for example `target:@John @Taro`. Default: you. On `/insert` it is a single user picked from Discord's list.
+- **`target`** on `/summary` is one or more @mentions typed into the option, for example `target:@John @Taro`. Default: everyone with a session in that period, most hours first; if there are more than 25, the 25 with the most hours. On `/insert` it is a single user picked from Discord's list. Default: you.
 - **`public`** on `/summary` shows the result to everyone in the channel when set to `True`. Default: only you see it. Errors are always private.
 - **`start` / `end`** are `YYYY-MM-DD HH:mm`, or just `HH:mm`. A bare `HH:mm` means: for an inserted start, the most recent such time; for a changed start, the one nearest the current start; for any end, the first one after the start. The session message shows the times it settled on.
 - Times are kept to the minute.

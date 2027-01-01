@@ -385,23 +385,30 @@ export interface ListRow {
 	work_seconds: number;
 }
 
-export interface ReportQuery {
-	userIds: string[];
+export interface Period {
 	/** Sessions are matched on their start: from <= started_at < to. */
 	from: number;
 	to: number;
 	now: number;
 }
 
-/** Sessions in the range for the given users, with rest already summed. An open break counts up to now. Binds ?1 now, ?2 from, ?3 to, ?4.. users. */
-const sessionsInRange = (userCount: number) =>
+export interface ReportQuery extends Period {
+	userIds: string[];
+}
+
+/**
+ * Sessions in the range for the given users, or for everyone when there is no user count, with rest already summed.
+ * An open break counts up to now. Binds ?1 now, ?2 from, ?3 to, ?4.. users.
+ */
+const sessionsInRange = (userCount?: number) =>
 	`SELECT s.id, s.user_id, s.started_at, s.ended_at,
 	        COALESCE((SELECT SUM(COALESCE(b.ended_at, MAX(?1, b.started_at)) - b.started_at) FROM breaks b WHERE b.session_id = s.id), 0) AS rest
 	 FROM sessions s
 	 WHERE s.deleted_at IS NULL AND s.started_at >= ?2 AND s.started_at < ?3
-	   AND s.user_id IN (${Array.from({ length: userCount }, (_, i) => `?${i + 4}`).join(", ")})`;
+	   ${userCount === undefined ? "" : `AND s.user_id IN (${Array.from({ length: userCount }, (_, i) => `?${i + 4}`).join(", ")})`}`;
 
-function totalsStatement(db: D1Database, q: ReportQuery): D1PreparedStatement {
+/** One row per user with a session in the range, most hours first. */
+function totalsStatement(db: D1Database, q: Period & { userIds?: string[] }): D1PreparedStatement {
 	return db
 		.prepare(
 			`SELECT user_id,
@@ -409,10 +416,11 @@ function totalsStatement(db: D1Database, q: ReportQuery): D1PreparedStatement {
 			        SUM(CASE WHEN ended_at IS NOT NULL THEN ended_at - started_at - rest ELSE 0 END) AS work_seconds,
 			        SUM(ended_at IS NULL) AS live_sessions,
 			        SUM(CASE WHEN ended_at IS NULL THEN MAX(?1, started_at) - started_at - rest ELSE 0 END) AS live_seconds
-			 FROM (${sessionsInRange(q.userIds.length)})
-			 GROUP BY user_id`,
+			 FROM (${sessionsInRange(q.userIds?.length)})
+			 GROUP BY user_id
+			 ORDER BY work_seconds DESC, user_id`,
 		)
-		.bind(q.now, q.from, q.to, ...q.userIds);
+		.bind(q.now, q.from, q.to, ...(q.userIds ?? []));
 }
 
 interface TotalsRow {
@@ -444,6 +452,15 @@ function toTotals(userIds: string[], rows: TotalsRow[]): Map<string, Totals> {
 export async function summarize(db: D1Database, q: ReportQuery): Promise<Map<string, Totals>> {
 	const result = await totalsStatement(db, q).all<TotalsRow>();
 	return toTotals(q.userIds, result.results);
+}
+
+/** Totals for everyone with a session in the range, finished or live, most hours first. */
+export async function summarizeEveryone(db: D1Database, { from, to, now }: Period): Promise<Map<string, Totals>> {
+	const { results } = await totalsStatement(db, { from, to, now }).all<TotalsRow>();
+	return toTotals(
+		results.map((row) => row.user_id),
+		results,
+	);
 }
 
 /** The newest `limit` sessions in the range (newest first), plus totals over the whole range. */
