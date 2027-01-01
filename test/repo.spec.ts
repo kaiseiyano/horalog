@@ -410,27 +410,6 @@ describe("loadCardRecord", () => {
 		]);
 		expect(await loadCardRecord(db, 2_000_000_000)).toBeNull();
 	});
-
-	it("month total runs from the first of the JST month through this session, finished sessions only", async () => {
-		const user = uid();
-		const other = uid();
-		await finished(user, "2026-10-31T20:00", "2026-10-31T23:00"); // previous month
-		const first = await finished(user, "2026-11-01T00:00", "2026-11-01T02:00"); // 2h, still Oct 31 in UTC
-		const second = await finished(user, "2026-11-10T09:00", "2026-11-10T12:00"); // 3h with a 30 min break
-		await addBreak(second, "2026-11-10T10:00", "2026-11-10T10:30");
-		const removed = await finished(user, "2026-11-12T09:00", "2026-11-12T19:00");
-		await deleteSession(db, { id: removed, actorId: user, now: 0, raw: 1 });
-		const third = await finished(user, "2026-11-20T09:00", "2026-11-20T10:00"); // 1h
-		await finished(other, "2026-11-05T09:00", "2026-11-05T17:00");
-		const live = await toggleLog(db, user, jst("2026-11-25T09:00"), jst("2026-11-25T09:00"));
-
-		const hours = async (id: number) => (await loadCardRecord(db, id))!.monthSeconds / 3600;
-		expect(await hours(first)).toBe(2);
-		expect(await hours(second)).toBe(4.5);
-		expect(await hours(third)).toBe(5.5);
-		expect(await hours(live.sessionId)).toBe(5.5); // a live session is not counted yet
-		expect(await hours(removed)).toBe(4.5); // a deleted session does not count itself
-	});
 });
 
 describe("card claim", () => {

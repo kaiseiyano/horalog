@@ -29,7 +29,7 @@ describe("syncCard", () => {
 		expect(deps.discord.calls).toHaveLength(1);
 		expect(deps.discord.calls[0]).toMatchObject({ op: "create", channelId: deps.config.cardChannelId });
 		expect(deps.discord.calls[0].body.embeds?.[0]).toMatchObject({
-			title: "**John Doe**  •  0.00h",
+			title: "**John Doe**",
 			fields: cardFields("00:00", "09:00 - ", "00:00"),
 			footer: { text: expect.stringContaining("Status - Active") },
 		});
@@ -55,7 +55,7 @@ describe("syncCard", () => {
 			["edit", "message-1"],
 		]);
 		expect(deps.discord.messages.get("message-1")?.embeds?.[0]).toMatchObject({
-			title: "**John Doe**  •  3.00h", // the finished session now counts towards the month
+			title: "**John Doe**",
 			fields: cardFields("03:00", "09:00 - 18:00", "06:00", "12:00 - 18:00"),
 			footer: { text: expect.stringContaining("Status - Finished") },
 		});
@@ -173,7 +173,7 @@ describe("syncCard", () => {
 		await deleteSession(deps.db, { id: posted, actorId: user, now: jst("2026-11-25T19:00"), raw: jst("2026-11-25T19:00") });
 		expect(await syncCard(deps, posted)).toBe("synced");
 		expect(statusOf(deps.discord.messages.get("message-1"))).toBe("Deleted");
-		expect(deps.discord.messages.get("message-1")?.embeds?.[0].title).toBe("**John Doe**  •  0.00h");
+		expect(deps.discord.messages.get("message-1")?.embeds?.[0].title).toBe("**John Doe**");
 
 		const neverPosted = await insert("2026-11-25T13:00", "2026-11-25T14:00");
 		await deleteSession(deps.db, { id: neverPosted, actorId: user, now: jst("2026-11-25T19:00"), raw: jst("2026-11-25T19:00") });

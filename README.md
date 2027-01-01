@@ -7,13 +7,13 @@ Lightweight Discord bot for tracking work hours across individuals and teams, se
 Each work session has one message in a fixed channel. The message is posted when the session starts and edited in place as it changes; it is never deleted.
 
 ```
-John Doe  •  40.50h
+John Doe
 Active - 08:00      Resting - 01:00
 09:00 - 18:00       12:00 - 13:00
 #42  •  Status - Finished  •  2026/11/25 9:00
 ```
 
-- **Title**: name, and hours this month through this session.
+- **Title**: name.
 - **Active**: time worked, breaks excluded, over the session's start and end.
 - **Resting**: total break time, over each break.
 - **Footer**: session id, status and start. Discord shows the start in each reader's own time zone and format; the other times are JST.

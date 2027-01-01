@@ -9,7 +9,6 @@ function record(overrides: {
 	breaks?: [string, string?][];
 	deleted?: boolean;
 	name?: string | null;
-	monthHours?: number;
 	id?: number;
 }): CardRecord {
 	return {
@@ -25,7 +24,6 @@ function record(overrides: {
 		},
 		name: overrides.name === undefined ? "John Doe" : overrides.name,
 		breaks: (overrides.breaks ?? []).map(([start, end]) => ({ started_at: jst(start), ended_at: end ? jst(end) : null })),
-		monthSeconds: (overrides.monthHours ?? 30) * 3600,
 	};
 }
 
@@ -39,12 +37,11 @@ describe("renderCard", () => {
 					["2026-11-25T16:03", "2026-11-25T16:32"],
 					["2026-11-25T19:12", "2026-11-25T19:55"],
 				],
-				monthHours: 42.67,
 			}),
 			jst("2026-11-25T19:55"),
 		);
 		expect(card).toEqual({
-			title: "**John Doe**  •  42.67h",
+			title: "**John Doe**",
 			color: 0xb3ff00,
 			fields: [
 				{ name: "Active  -  03:18_     _", value: "-# 15:25 - ", inline: true },
@@ -58,7 +55,7 @@ describe("renderCard", () => {
 	it("just clocked in: Active, lime, nothing under Resting", () => {
 		const card = renderCard(record({ start: "2026-11-25T03:10" }), jst("2026-11-25T03:10"));
 		expect(card).toEqual({
-			title: "**John Doe**  •  30.00h",
+			title: "**John Doe**",
 			color: 0xb3ff00,
 			fields: cardFields("00:00", "03:10 - ", "00:00"),
 			footer: { text: "#42  •  Status - Active" },
@@ -113,12 +110,9 @@ describe("renderCard", () => {
 		expect(card.color).toBe(CardColor.Deleted);
 	});
 
-	it("shows the month total with two decimals and the start as the timestamp", () => {
-		const card = renderCard(
-			record({ id: 7, start: "2026-12-01T00:30", end: "2026-12-01T02:00", monthHours: 132.5 }),
-			jst("2026-12-01T02:00"),
-		);
-		expect(card.title).toBe("**John Doe**  •  132.50h");
+	it("shows only the name as the title, and the start as the timestamp", () => {
+		const card = renderCard(record({ id: 7, start: "2026-12-01T00:30", end: "2026-12-01T02:00" }), jst("2026-12-01T02:00"));
+		expect(card.title).toBe("**John Doe**");
 		expect(card.timestamp).toBe("2026-11-30T15:30:00.000Z"); // Dec 1 in JST
 	});
 
@@ -129,7 +123,7 @@ describe("renderCard", () => {
 
 	it("shows formatting characters in a display name as plain text", () => {
 		const card = renderCard(record({ start: "2026-11-25T09:00", name: "Eve` @everyone\n**x_y**" }), jst("2026-11-25T09:00"));
-		expect(card.title).toBe("**Eve' @everyone \\*\\*x\\_y\\*\\***  •  30.00h");
+		expect(card.title).toBe("**Eve' @everyone \\*\\*x\\_y\\*\\***");
 	});
 
 	it("leaves out the oldest breaks when they do not all fit in a field", () => {
@@ -144,7 +138,7 @@ describe("renderCard", () => {
 	});
 
 	it("falls back when the name is unknown or blank", () => {
-		expect(renderCard(record({ start: "2026-11-25T09:00", name: null }), 0).title).toBe("**Unknown**  •  30.00h");
+		expect(renderCard(record({ start: "2026-11-25T09:00", name: null }), 0).title).toBe("**Unknown**");
 		expect(cleanName("  \n ")).toBe("Unknown");
 		expect(cleanName("x".repeat(100))).toHaveLength(64);
 	});
