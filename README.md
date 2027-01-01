@@ -102,14 +102,18 @@ bun run typecheck
 bun run cf-typegen  # after changing bindings or secrets in wrangler.jsonc
 ```
 
-Tests use a fake Discord client and fixed fake settings, so they never contact Discord and never read your `.env`.
+Tests use a fake Discord client and fixed fake settings, so they never contact Discord and never read your `.env` or `.dev.vars`.
 
-To run the Worker locally, fill in `.env` as in step 3 of the setup, then:
+To run the Worker locally, give it its own settings in `.dev.vars`, separate from the deployed ones in `.env`. Use a second Discord application, ideally with a test server: an application has only one Interactions Endpoint URL, so sharing one would disconnect the deployed bot.
 
 ```sh
+cp .env.example .dev.vars   # then fill in all four values
 bunx wrangler d1 migrations apply DB --local
-bunx wrangler dev
+bun run dev
+bun run register:local      # registers the commands for the development bot
 ```
+
+When `.dev.vars` exists, `bun run dev` ignores `.env` completely. `bun run deploy` and `bun run register` always use `.env`. Don't use `.env.local`: Bun loads it automatically, so `bun run register` would pick up the local values.
 
 Discord can only reach a public URL, so real commands need a deployed Worker (or a tunnel to the local one).
 

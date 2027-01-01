@@ -9,6 +9,7 @@
 		"test": "vitest",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
 		"register": "bun scripts/register-commands.ts",
+		"register:local": "bun --env-file=.dev.vars scripts/register-commands.ts",
 		"cf-typegen": "wrangler types --strict-vars=false"
 	},
 	"devDependencies": {

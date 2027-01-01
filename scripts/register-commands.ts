@@ -3,8 +3,9 @@
  *
  *   bun run register             upload the commands (replaces the server's existing ones for this bot)
  *   bun run register --dry-run   print what would be uploaded, without contacting Discord
+ *   bun run register:local       the same upload, for the local development bot in `.dev.vars`
  *
- * Needs DISCORD_BOT_TOKEN and DISCORD_GUILD_ID in the environment (bun reads `.env`).
+ * Needs DISCORD_BOT_TOKEN and DISCORD_GUILD_ID in the environment (bun reads `.env`; `register:local` reads `.dev.vars` instead).
  * Run it again whenever src/discord/commands.ts changes. Server commands update immediately.
  */
 import { commandDefinitions } from "../src/discord/commands";
@@ -24,8 +25,8 @@ if (dryRun) {
 
 const token = process.env.DISCORD_BOT_TOKEN;
 const guildId = process.env.DISCORD_GUILD_ID;
-if (!token) fail("DISCORD_BOT_TOKEN is not set. Put it in .env (see .env.example).");
-if (!guildId) fail("DISCORD_GUILD_ID is not set. Put it in .env (see .env.example).");
+if (!token) fail("DISCORD_BOT_TOKEN is not set. Put it in .env, or .dev.vars for register:local (see .env.example).");
+if (!guildId) fail("DISCORD_GUILD_ID is not set. Put it in .env, or .dev.vars for register:local (see .env.example).");
 
 const headers = {
 	Authorization: `Bot ${token}`,
