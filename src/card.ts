@@ -2,10 +2,11 @@ import type { APIEmbed } from "discord-api-types/v10";
 import type { Deps } from "./deps";
 import { DiscordApiError, DiscordErrorCode } from "./discord/api";
 import { claimCard, forgetCardMessage, getRev, loadCardRecord, releaseCardClaim, saveCardMessage, type CardRecord } from "./repo";
-import { floorMin, fmtDuration, fmtHours, fmtTime } from "./time";
+import { floorMin, fmtDuration, fmtTime } from "./time";
 
 /**
  * The session card: the one Discord message that represents a session.
+ * It only shows facts about that session. A total over several sessions would go stale when another one changes.
  * The spacing in its texts (double spaces around bullets, the gap after the first column) is part of the design.
  */
 
@@ -67,7 +68,7 @@ export function renderCard(record: CardRecord, now: number): APIEmbed {
 	const { work, rest } = workAndRest(record, now);
 
 	return {
-		title: `**${escapeMarkdown(cleanName(record.name ?? ""))}**  •  ${fmtHours(record.monthSeconds)}`,
+		title: `**${escapeMarkdown(cleanName(record.name ?? ""))}**`,
 		color: CardColor[status],
 		fields: [
 			{

@@ -1,5 +1,3 @@
-import { monthRange } from "./time";
-
 /**
  * All SQL lives here.
  *
@@ -304,11 +302,6 @@ export interface CardRecord {
 	name: string | null;
 	/** Oldest first. */
 	breaks: BreakRow[];
-	/**
-	 * The owner's worked seconds in the session's JST month, counting finished sessions
-	 * from the start of the month up to and including this one.
-	 */
-	monthSeconds: number;
 }
 
 /** Everything needed to draw a session's card. Deleted sessions are included: their cards are redrawn as deleted. */
@@ -327,24 +320,10 @@ export async function loadCardRecord(db: D1Database, sessionId: number): Promise
 	if (!row) return null;
 	const { name, ...session } = row;
 
-	const month = monthRange(session.started_at);
-	const total = await db
-		.prepare(
-			`SELECT COALESCE(SUM(o.ended_at - o.started_at
-			          - COALESCE((SELECT SUM(b.ended_at - b.started_at) FROM breaks b WHERE b.session_id = o.id), 0)), 0) AS seconds
-			 FROM sessions o
-			 WHERE o.user_id = ?1 AND o.deleted_at IS NULL AND o.ended_at IS NOT NULL
-			   AND o.started_at >= ?2 AND o.started_at < ?3
-			   AND (o.started_at < ?4 OR (o.started_at = ?4 AND o.id <= ?5))`,
-		)
-		.bind(session.user_id, month.from, month.to, session.started_at, session.id)
-		.first<{ seconds: number }>();
-
 	return {
 		session,
 		name,
 		breaks: breaks.results.map((b) => ({ started_at: b.started_at, ended_at: b.ended_at })),
-		monthSeconds: total?.seconds ?? 0,
 	};
 }
 
